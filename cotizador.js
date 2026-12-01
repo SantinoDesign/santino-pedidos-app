@@ -116,6 +116,8 @@ const cantCot = v => (v === 0 || v === '0') ? 0 : (Number(v) || 1);
 /* R-332 (Harold, 20-oct-2026): el descuento se ve ANTES del total (columna Dcto de la línea); debajo del total nunca va una cifra de descuento, solo una frase.
    El total ya lo incluye, así que mostrar el monto del ahorro bajo el total se puede leer como un descuento que se resta dos veces.
    Harold 28-nov-2026 (Cot 3445): el monto del ahorro SÍ va, entre paréntesis y con «ya descontado», para que se valore el descuento sin que se lea como otra resta. */
+/* Harold 01-dic-2026 (Cot 3446): con la etiqueta del ahorro «sin frase» no se imprime ninguna frase de ahorro bajo el total; la columna Dcto se mantiene. */
+const sinFraseAhorro = c => String(c.ahorro_label || '').trim().toLowerCase() === 'sin frase';
 function fraseDcto(c) {
   let sp = 0, sn = 0, regalo = false;
   for (const l of c.lineas || []) { if (l.rol === 'separador') continue; const pn = Number(l.precio_normal) || 0, p = Number(l.precio) || 0, n = cantCot(l.cantidad); if (pn > 0) { if (p === 0) regalo = true; sp += p * n; sn += pn * n; } }
@@ -287,7 +289,7 @@ function pintarCotizacion() {
     <div style="overflow:auto"><table class="d-tabla cot-lineas"><thead><tr><th>N</th><th>Tipo</th><th>Descripción (** negrita **) y detalle</th><th>Precio${emp ? ' <span class="gris" title="Para empresa: marca IVA incl. si el precio ya trae IVA">(IVA)</span>' : ''}</th><th>Ctd</th><th>Precio normal</th><th>Total</th><th></th></tr></thead>
       <tbody id="cot-tbody">${(c.lineas || []).map((l, i) => filaLineaHtml(l, i, ed, emp)).join('') || '<tr><td colspan="8" class="gris">Sin líneas. Agrega desde el motor (derecha) o con + línea.</td></tr>'}</tbody></table></div>
     ${ed ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn chico" id="l-mas">+ línea</button><button class="btn chico" id="l-sep">+ separador</button><button class="btn chico" id="l-inst">+ Instalación a domicilio ($0, gris)</button><button class="btn chico" id="l-envio">+ Envío por pagar</button></div>` : ''}
-    <div class="cot-totales">${emp ? `<div><span>Sub total neto</span><span>${fmtCot(t.neto)}</span></div><div><span>IVA 19%</span><span>${fmtCot(t.iva)}</span></div>` : ''}<div class="total"><span>${esc(emp ? 'Total' : (c.total_label || 'Total'))}</span><span>${fmtCot(t.total)}</span></div>${t.ahorro > 0 ? `<div class="ahorro"><span>✓ ${esc(c.ahorro_label || 'Ahorro en esta cotización')}</span><span>− ${fmtCot(t.ahorro)}</span></div>` : ''}
+    <div class="cot-totales">${emp ? `<div><span>Sub total neto</span><span>${fmtCot(t.neto)}</span></div><div><span>IVA 19%</span><span>${fmtCot(t.iva)}</span></div>` : ''}<div class="total"><span>${esc(emp ? 'Total' : (c.total_label || 'Total'))}</span><span>${fmtCot(t.total)}</span></div>${t.ahorro > 0 && !sinFraseAhorro(c) ? `<div class="ahorro"><span>✓ ${esc(c.ahorro_label || 'Ahorro en esta cotización')}</span><span>− ${fmtCot(t.ahorro)}</span></div>` : ''}
       ${t.costo ? `<div class="interno" title="Solo lo ves tú: costo según el motor y margen sobre el neto"><span>Costo estimado · margen</span><span>${fmtCot(t.costo)} · <b class="${t.margen < 0.15 ? 'rojo' : ''}">${Math.round((t.margen || 0) * 100)}%</b></span></div>` : ''}</div>
     <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">${acciones.join('')}</div>
     ${c.pdf_path ? `<div class="gris" style="font-size:12px">PDF guardado: <a href="#" id="c-verpdf">${esc(c.pdf_nombre || c.pdf_path)}</a></div>` : ''}
@@ -543,7 +545,7 @@ function htmlCotizacion(c, opt = {}) {
     : `<tr><td class="sdc-n">${f.n}</td><td class="sdc-desc">${mdBold(f.desc)}${f.sub ? `<br><span style="font-size:9.5px;color:#888;font-weight:300">${mdBold(f.sub)}</span>` : ''}</td><td>${fmtCot(f.unit)}</td>${hayDcto ? `<td>${f.dcto}</td>` : ''}<td>${f.ctd}</td><td>${fmtCot(f.total)}</td></tr>`).join('');
   let tot = emp ? `<div class="sdc-totrow"><span>Sub total neto</span><span>${fmtCot(t.neto)}</span></div><div class="sdc-totrow"><span>IVA 19%</span><span>${fmtCot(t.iva)}</span></div><div class="sdc-totfinal"><span>Total</span><span>${fmtCot(t.total)}</span></div>`
     : `<div class="sdc-totfinal"><span>${esc(c.total_label || 'Total')}</span><span>${fmtCot(t.total)}</span></div>`;
-  if (t.ahorro > 0) tot += `<div class="sdc-ahorro"><span>&#10003; ${esc(fraseDcto(c))}</span></div>`;
+  if (t.ahorro > 0 && !sinFraseAhorro(c)) tot += `<div class="sdc-ahorro"><span>&#10003; ${esc(fraseDcto(c))}</span></div>`;
   if (c.mostrar_total_final === false) tot = '';
   const cli = [[c.cliente_label || (emp ? 'Razón social' : 'Nombre'), c.cliente_nombre]]; if (c.proyecto) cli.push(['Proyecto', c.proyecto]);
   cli.push(['RUT', c.cliente_rut], ['Teléfono', c.cliente_telefono], ['E-mail', c.cliente_email], ['Dirección', c.cliente_direccion]);
@@ -620,7 +622,7 @@ async function pdfCotizacion(c) {
     if (emp) { doc.text('Sub total neto', bx + 4, y + 3.5); doc.text(fmtCot(t.neto), bx + bw - 4, y + 3.5, { align: 'right' }); y += 4.5; doc.text('IVA 19%', bx + 4, y + 3.5); doc.text(fmtCot(t.iva), bx + bw - 4, y + 3.5, { align: 'right' }); y += 5; }
     doc.setFillColor(...AZUL); doc.rect(bx, y, bw, 7.5, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255); doc.text(emp ? 'Total' : (c.total_label || 'Total'), bx + 4, y + 5); doc.text(fmtCot(t.total), bx + bw - 4, y + 5, { align: 'right' }); y += 7.5; doc.setFont('helvetica', 'normal');
     // Helvetica estándar no trae el símbolo de check ni el signo menos tipográfico: se usan texto plano y guion.
-    if (t.ahorro > 0) { doc.setFontSize(7.5); doc.setTextColor(...AZUL); doc.setFont('helvetica', 'bold'); const fl = fraseDcto(c).replace(' (', '\n(').split('\n'); doc.text(fl, bx + 4, y + 4); doc.setFont('helvetica', 'normal'); y += 1.5 + 3.5 * fl.length; }   // el monto del ahorro va en su propia línea (28-nov-2026: se salía del margen)
+    if (t.ahorro > 0 && !sinFraseAhorro(c)) { doc.setFontSize(7.5); doc.setTextColor(...AZUL); doc.setFont('helvetica', 'bold'); const fl = fraseDcto(c).replace(' (', '\n(').split('\n'); doc.text(fl, bx + 4, y + 4); doc.setFont('helvetica', 'normal'); y += 1.5 + 3.5 * fl.length; }   // el monto del ahorro va en su propia línea (28-nov-2026: se salía del margen)
   }
   if (c.nota) { doc.setFontSize(8); doc.setTextColor(...GRIS); const tn = doc.splitTextToSize(c.nota, A); doc.text(tn, M, y + 4); y += 4.5 * tn.length + 2; }
   /* pie: T&C y datos bancarios */
