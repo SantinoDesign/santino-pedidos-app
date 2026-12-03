@@ -420,8 +420,8 @@ async function activar2FA() {
 window.addEventListener('hashchange', () => { if (yo) render(); });
 function barra(activa) {
   const links = yo.rol === 'operacion'
-    ? [['#/taller', 'Lista'], ['#/odt', 'ODT'], ['#/ruta', 'Ruta'], ...(yo.ve_compras ? [['#/compras', 'Compras']] : []), ['#/otros', vehEtiquetaOtros()]]
-    : [['#/lista', 'Lista'], ['#/odt', 'ODT'], ['#/ruta', 'Ruta'], ['#/tablero', 'Tablero'], ['#/compras', 'Compras'], ['#/cotizador', 'Cotizador'], ...(esHarold() ? [['#/trabajadores', 'Trabajadores']] : []), ['#/panel', 'Panel'], ['#/clientes', 'Clientes'], ['#/casos', 'Casos'], ['#/bandeja', 'Bandeja'], ['#/otros', vehEtiquetaOtros()]];   // Otros: módulos sueltos, hoy Vehículos (10-nov-2026)
+    ? [['#/taller', 'Mesas'], ['#/proyectos', 'Proyectos'], ['#/odt', 'ODT'], ['#/ruta', 'Ruta'], ...(yo.ve_compras ? [['#/compras', 'Compras']] : []), ['#/otros', vehEtiquetaOtros()]]
+    : [['#/lista', 'Mesas'], ['#/proyectos', 'Proyectos'], ['#/odt', 'ODT'], ['#/ruta', 'Ruta'], ['#/tablero', 'Tablero'], ['#/compras', 'Compras'], ['#/cotizador', 'Cotizador'], ...(esHarold() ? [['#/trabajadores', 'Trabajadores']] : []), ['#/panel', 'Panel'], ['#/clientes', 'Clientes'], ['#/casos', 'Casos'], ['#/bandeja', 'Bandeja'], ['#/otros', vehEtiquetaOtros()]];   // Otros: módulos sueltos, hoy Vehículos (10-nov-2026)
   return `<div class="barra"><a class="marca" href="${links[0][0]}" title="Santino Design · Pedidos"><img src="logo.png" alt="Santino Design" class="logo-barra"></a><nav class="nav">${links.map(([h, t]) => `<a href="${h}" class="${activa === h ? 'activo' : ''}">${t}</a>`).join('')}</nav><div class="espacio"></div><span id="extra-barra" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></span><button class="avatar" id="btn-salir" title="${esc(yo.nombre)} · salir">${esc(yo.nombre[0])}</button></div>`;
 }
 async function render() {
@@ -452,6 +452,7 @@ async function render() {
     else if (h === '#/otros') await vOtros();                       // Otros > módulos (vehiculos.js, 10-nov-2026), Harold y Alexis
     else if (h === '#/otros/vehiculos') await vVehiculos();
     else if (h === '#/otros/tareas') await vTareas();               // Otros > Tareas del día (tareas.js, 16-nov-2026): conteo de stock y más
+    else if (h === '#/proyectos') await vLista();                   // Lista de proyectos a medida aparte (Harold 02-dic-2026)
     else if (h === '#/taller' || esOp) await vLista();
     else if (h === '#/clave') vClave();
     else await vLista();
@@ -518,7 +519,7 @@ async function traerDatos(clave, fn) {
   if (!c || datos.sucio) { datos.sucio = false; return usar(await traer()); }
   if (Date.now() - c.en > 5000 && !datos.enVuelo[clave]) {
     const firma = c.firma;
-    traer().then(d => { if (datos.k[clave].firma === firma || !/^#\/(lista|taller|odt|ruta|tablero)$/.test(location.hash.split('?')[0]) || ocupado()) return; render(); }).catch(() => {});
+    traer().then(d => { if (datos.k[clave].firma === firma || !/^#\/(lista|taller|proyectos|odt|ruta|tablero)$/.test(location.hash.split('?')[0]) || ocupado()) return; render(); }).catch(() => {});
   }
   return usar(c.d);
 }
@@ -544,15 +545,15 @@ async function traerPedidos() {
   }
   return { pedidos: data, movs: cache.movs };
 }
-function filtrar(lista) {
+function filtrar(lista, todasLasListas) {
   // Filtros acumulables (Harold 12-oct): estados marcados Y tipos marcados Y texto buscado. Sin marcas = todos.
-  let l = lista;
+  let l = todasLasListas ? lista : lista.filter(p => grupoRuta(p) === listaActual());   // Lista mesas y Lista proyectos (Harold 02-dic-2026): mismo criterio que las rutas (R-344)
   if (cache.estados.size) l = l.filter(p => cache.estados.has(p.estado));
   if (cache.tipos.size) l = l.filter(p => cache.tipos.has(p.tipo_pedido));
   if (cache.bases.size) l = l.filter(p => cache.bases.has(rasgos(p).baseTipo));
   if (cache.etapas.size) l = l.filter(p => (p.piezas || []).some(x => x.area && cache.etapas.has(x.etapa)));  // ej. Barniz = todo lo que está para barnizar
   // "Pendientes míos" (Lista v2): lo que Harold tiene que resolver; se suman (un pedido entra si cumple CUALQUIERA de los marcados)
-  if (cache.mios.size) l = l.filter(p => [...cache.mios].some(m => PENDIENTES_MIOS[m](p)));
+  if (cache.mios.size) { const pm = pendientesDe(listaActual()); l = l.filter(p => [...cache.mios].some(m => pm[m] && pm[m](p))); }
   const b = cache.busqueda.trim().toLowerCase(); if (!b) return l;
   return l.filter(p => [p.numero, p.cliente, p.resumen, p.comuna, p.cotizacion_numero, p.observacion].join(' ').toLowerCase().includes(b));
 }
@@ -567,10 +568,29 @@ const PENDIENTES_MIOS = {
   'Con saldo': p => (p.saldo ?? p.saldo_por_cobrar) > 0,
   'Pago pendiente': p => !!p.pago_pendiente,
 };
+/* Lista mesas y Lista proyectos (Harold 02-dic-2026: "una Lista mesas y una Lista proyectos, cada una con su orden del día, sus filtros y sus pendientes").
+   Mismo criterio que las rutas (R-344, grupoRuta): Proyecto y Mueble a medida van a Proyectos; la postventa sigue a su pedido original; un movimiento
+   sigue a su ruta (grupoMov, movimiento.grupo_ruta). Los datos son los mismos (una sola consulta); cada lista guarda sus propios filtros y búsqueda.
+   El orden del día (orden_dia) es del pedido, así que cada lista ordena solo lo suyo. */
+const listaActual = () => location.hash.split('?')[0] === '#/proyectos' ? 'proyectos' : 'mesas';
+const PENDIENTES_PROYECTOS = {
+  'Sin plano': p => !p.soloMov && !(p.planos > 0) && (p.piezas || []).some(x => x.area && x.area !== 'Vidrio/compras'),
+  'Sin fecha de entrega': p => !p.soloMov && !p.fecha_comprometida,
+};
+const pendientesDe = k => k === 'proyectos' ? { ...PENDIENTES_MIOS, ...PENDIENTES_PROYECTOS } : PENDIENTES_MIOS;
+function usarFiltrosDe(k) {
+  if (cache.listaAct === k) return;
+  cache.porLista = cache.porLista || {};
+  if (cache.listaAct) cache.porLista[cache.listaAct] = { estados: cache.estados, tipos: cache.tipos, bases: cache.bases, etapas: cache.etapas, mios: cache.mios, busqueda: cache.busqueda, filtro: cache.filtro };
+  const g = cache.porLista[k] || { estados: new Set(), tipos: new Set(), bases: new Set(), etapas: new Set(), mios: new Set(), busqueda: '', filtro: 'pendientes' };
+  Object.assign(cache, g); cache.listaAct = k;
+}
 /* ---------- Harold · Lista densa ---------- */
 async function vLista() {
   const esOp = yo.rol === 'operacion';
-  { const q = location.hash.split('?')[1]; const mq = q && q.match(/q=([^&]+)/); if (mq) { cache.busqueda = decodeURIComponent(mq[1]); cache.filtro = 'todos'; history.replaceState(null, '', esOp ? '#/taller' : '#/lista'); } }
+  const act = listaActual(), rutaLista = act === 'proyectos' ? '#/proyectos' : esOp ? '#/taller' : '#/lista';
+  usarFiltrosDe(act);
+  { const q = location.hash.split('?')[1]; const mq = q && q.match(/q=([^&]+)/); if (mq) { cache.busqueda = decodeURIComponent(mq[1]); cache.filtro = 'todos'; history.replaceState(null, '', rutaLista); } }
   await cargarPedidos();
   await Promise.all([tiposOrigen(), cargarJuntas()]).catch(e => console.warn('ruta en la Lista', e));   // para agrupar cada día como la Ruta
   if (!['pendientes', 'todos'].includes(cache.filtro)) cache.filtro = 'pendientes';   // Harold 14-oct: los entregados se revisan en Clientes (un solo lugar), no en la Lista
@@ -578,11 +598,12 @@ async function vLista() {
   const setDe = g => g === 'estado' ? cache.estados : g === 'tipo' ? cache.tipos : g === 'etapa' ? cache.etapas : g === 'mios' ? cache.mios : cache.bases;
   const toggle = (grupo, valor, texto, titulo) => `<button class="ftog ${setDe(grupo).has(valor) ? 'on' : ''}" data-grupo="${grupo}" data-valor="${esc(valor)}" title="${esc(titulo)}">${esc(texto)}</button>`;
   const leyenda = `Estados: ${estadosVisibles.map(e => `${COD_ESTADO[e]} = ${e.toLowerCase()}`).join(' · ')}. Tipos: ${Object.keys(COD_TIPO).map(t => `${COD_TIPO[t]} = ${t.toLowerCase()}`).join(' · ')}. Base: METAL estructura metálica · MADERA madera maciza · ENCHAPADO MDF enchapado. Los filtros se suman; sin marcar = todos. Entregar rápido: arrastrar la fila hacia la derecha (con el dedo en la tablet, con el mouse en el Mac); si hay saldo, confirma el cobro.`;
-  app.innerHTML = barra(esOp ? '#/taller' : '#/lista') + `<div class="sub no-imprimir filtros-v2">
+  app.innerHTML = barra(rutaLista) + `<div class="sub no-imprimir filtros-v2">
+      <strong class="titulo-lista" title="${act === 'proyectos' ? 'Proyectos a medida: tipo Proyecto y Mueble a medida, con sus postventas' : 'Mesas, sillas y catálogo, con sus postventas'}">${act === 'proyectos' ? 'Lista proyectos' : 'Lista mesas'}</strong>
       <label>Ver <select id="f-modo"><option value="pendientes" ${cache.filtro === 'pendientes' ? 'selected' : ''}>Pendientes</option><option value="todos" ${cache.filtro === 'todos' ? 'selected' : ''}>Todos (últimos 500)</option></select></label>
       ${estadosVisibles.length ? `<span class="fgrupo"><span class="fgrupo-t">Estado</span>${estadosVisibles.map(e => toggle('estado', e, COD_ESTADO[e], e)).join('')}</span>` : ''}
       ${cache.filtro === 'pendientes' ? `<span class="fgrupo"><span class="fgrupo-t">Taller</span>${[['En cola', 'Cola de producción: piezas sin empezar'], ['Fabricación', 'Fabricándose ahora en carpintería'], ['Soldadura', 'Piezas en soldadura'], ['Armado', 'Piezas en armado'], ['Barniz', 'Todo lo que está para barnizar'], ['Pintura', 'Piezas en pintura'], ['Por pedir', 'Compras por hacer'], ['Devuelta al proveedor', 'Piezas compradas que volvieron al proveedor por venir mal'], ['Por embalar', 'Piezas terminadas que faltan por embalar (Harold 19-oct)'], ['Embalado', 'Piezas listas']].map(([v, t]) => toggle('etapa', v, v, t)).join('')}</span>` : ''}
-      ${cache.filtro === 'pendientes' ? `<span class="fgrupo"><span class="fgrupo-t">${esOp ? 'Pendientes' : 'Pendientes míos'}</span>${Object.keys(PENDIENTES_MIOS).filter(k => !esOp || !['Con saldo', 'Pago pendiente'].includes(k)).map(k => toggle('mios', k, k, 'Solo pedidos con: ' + k.toLowerCase()).replace('class="ftog', 'class="ftog alerta')).join('')}</span>` : ''}
+      ${cache.filtro === 'pendientes' ? `<span class="fgrupo"><span class="fgrupo-t">${esOp ? 'Pendientes' : 'Pendientes míos'}</span>${Object.keys(pendientesDe(act)).filter(k => !esOp || !['Con saldo', 'Pago pendiente'].includes(k)).map(k => toggle('mios', k, k, 'Solo pedidos con: ' + k.toLowerCase()).replace('class="ftog', 'class="ftog alerta')).join('')}</span>` : ''}
       <label>Buscar <input type="search" id="f-busca" placeholder="cliente, número, modelo, comuna" value="${esc(cache.busqueda)}" style="width:210px"></label>
       <button class="ayuda" type="button" title="${esc(leyenda)}" id="b-leyenda">?</button>
       <span id="resumen-lista" style="margin-left:auto;color:var(--gris-3)"></span>
@@ -626,11 +647,18 @@ function alertasPedido(p) {
   return a.map(([t, c]) => `<span class="chip ${c}">${t}</span>`).join(' ');
 }
 function pintarLista() {
-  const lista = filtrar(cache.pedidos);
+  const act = listaActual();
+  const todos = filtrar(cache.pedidos, true), lista = todos.filter(p => grupoRuta(p) === act);   // todos: los mismos filtros sin separar mesas y proyectos (para los movimientos)
+  const movDeLista = m => grupoMov(m) === act;   // un movimiento va en la lista de su ruta (Harold lo puede pasar a la otra desde la Ruta)
   const esOp = yo.rol === 'operacion';
   const celdas = LISTA_PIEZAS === 'celda';
-  const nMov = cache.filtro === 'pendientes' ? (cache.movs || []).filter(m => { const p = lista.find(q => q.id === m.pedido_id); return p && (p.soloMov || (p.piezas || []).some(x => x.area)); }).length : 0;
-  $('#resumen-lista').textContent = `${lista.filter(p => !p.soloMov).length} pedidos${nMov ? ` · ${nMov} movimiento${nMov > 1 ? 's' : ''}` : ''}`;
+  const nMov = cache.filtro === 'pendientes' ? (cache.movs || []).filter(m => { const p = todos.find(q => q.id === m.pedido_id); return movDeLista(m) && p && (p.soloMov || (p.piezas || []).some(x => x.area)); }).length : 0;
+  // Si la búsqueda encuentra pedidos en la otra lista, se avisa con un enlace (ej. «ver pedidos» desde Clientes)
+  const otra = act === 'proyectos' ? 'mesas' : 'proyectos', nOtra = cache.busqueda.trim() ? todos.filter(p => !p.soloMov && grupoRuta(p) === otra).length : 0;
+  $('#resumen-lista').innerHTML = esc(`${lista.filter(p => !p.soloMov).length} pedidos${nMov ? ` · ${nMov} movimiento${nMov > 1 ? 's' : ''}` : ''}`) + (nOtra ? ` · <a href="#" id="ir-otra-lista">${nOtra} en ${otra === 'proyectos' ? 'Proyectos' : 'Mesas'} ›</a>` : '');
+  const io = $('#ir-otra-lista'); if (io) io.onclick = ev => { ev.preventDefault(); cache.porLista = cache.porLista || {};
+    cache.porLista[otra] = { ...(cache.porLista[otra] || { estados: new Set(), tipos: new Set(), bases: new Set(), etapas: new Set(), mios: new Set() }), busqueda: cache.busqueda, filtro: cache.filtro };   // la otra lista abre con la misma búsqueda
+    location.hash = otra === 'proyectos' ? '#/proyectos' : esOp ? '#/taller' : '#/lista'; };
   const cab = [['est', 'Est.', 'Estado del pedido (ver leyenda en ?)'], ['num', 'N°', 'Abre la ficha'], ['cli', 'Cliente', 'Nombre; debajo el tipo de pedido y las alertas'], ['mod', 'Modelo', ''], ['med', 'Medida', 'Largo × ancho (× alto); debajo forma y personas'],
     ['cub', celdas ? 'Cubierta / pieza' : 'Cubierta', celdas ? 'Material y espesor; debajo el tono. La celda es el botón de etapa: toca para avanzar, mantener apretado para volver' : 'Material y espesor; debajo el tono'],
     ['base', 'Base', celdas ? 'Material; debajo el color. Toca para avanzar la etapa' : 'Material; debajo el color'],
@@ -658,8 +686,8 @@ function pintarLista() {
   const sinPiezas = p => !(p.piezas || []).some(x => x.area);
   const movDelPedido = p => sinPiezas(p) ? (cache.movs || []).filter(m => m.pedido_id === p.id).sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'))[0] : null;   // sin fecha = pendiente al final (Harold 14-nov, Macarena W3159)
   entradas.forEach(e => { const m = movDelPedido(e.p); if (m) { e.mp = m; e.k = m.fecha || '9999'; } });
-  if (cache.filtro === 'pendientes') (cache.movs || []).filter(m => { const p = lista.find(q => q.id === m.pedido_id); return p && (p.soloMov || !sinPiezas(p)); }).forEach(m => entradas.push({ k: m.fecha || '9999', m, p: lista.find(p => p.id === m.pedido_id) }));
-  if (cache.filtro === 'pendientes') (cache.movs || []).filter(m => !m.pedido_id).forEach(m => entradas.push({ k: m.fecha || '9999', m, p: { id: '', numero: '', cliente: m.cliente_nombre || '', comuna: comunaDeDir(m.direccion), direccion: m.direccion, sinPedido: true } }));   // visita de venta sin pedido (0093)
+  if (cache.filtro === 'pendientes') (cache.movs || []).filter(m => { const p = todos.find(q => q.id === m.pedido_id); return movDeLista(m) && p && (p.soloMov || !sinPiezas(p)); }).forEach(m => entradas.push({ k: m.fecha || '9999', m, p: todos.find(p => p.id === m.pedido_id) }));
+  if (cache.filtro === 'pendientes') (cache.movs || []).filter(m => !m.pedido_id && movDeLista(m)).forEach(m => entradas.push({ k: m.fecha || '9999', m, p: { id: '', numero: '', cliente: m.cliente_nombre || '', comuna: comunaDeDir(m.direccion), direccion: m.direccion, sinPedido: true } }));   // visita de venta sin pedido (0093)
   else lista.forEach(p => { if (sinPiezas(p) && movDelPedido(p)) return; movsDe(p.id).forEach(m => entradas.push({ k: feP(p), m, p })); });   // sin piezas: el movimiento ya va dentro de su fila (Harold 16-oct, Dina W3153 salía dos veces)
   /* El día de hoy (Harold 30-oct; regiones arriba desde el 08-nov): primero regiones, después los que retiran en el taller, la ruta de mesas y la de
      proyectos a medida (pedidos programados y movimientos) en el orden guardado de la Ruta, y al final lo demás con entrega hoy.
@@ -1229,8 +1257,9 @@ async function vFicha(id) {
   p.movimientos = movs || [];
   const r = rasgos(p); const aMedida = A_MEDIDA.includes(p.tipo_pedido);
   const piezas = (p.piezas || []);
-  app.innerHTML = barra(esOp ? '#/taller' : '#/lista') + `<div class="contenido">
-    <div class="encabezado"><a href="${esOp ? '#/taller' : '#/lista'}">‹ Volver</a><h1>${esc(p.numero)} · ${esc(p.cliente)}</h1>${estadoHtml(p.estado)}${aMedida ? `<span class="chip medida">${esc(p.tipo_pedido.toUpperCase())}</span>` : ''}${(p.etiquetas || []).filter(t => !t.startsWith('A MEDIDA')).map(chip).join(' ')}
+  const volverA = grupoRuta(p) === 'proyectos' ? '#/proyectos' : esOp ? '#/taller' : '#/lista';   // la ficha vuelve a su lista (Mesas o Proyectos, 02-dic-2026)
+  app.innerHTML = barra(volverA) + `<div class="contenido">
+    <div class="encabezado"><a href="${volverA}">‹ Volver</a><h1>${esc(p.numero)} · ${esc(p.cliente)}</h1>${estadoHtml(p.estado)}${aMedida ? `<span class="chip medida">${esc(p.tipo_pedido.toUpperCase())}</span>` : ''}${(p.etiquetas || []).filter(t => !t.startsWith('A MEDIDA')).map(chip).join(' ')}
       ${esOp && p.saldo_por_cobrar > 0 ? `<span class="chip saldo">COBRAR ${pesos(p.saldo_por_cobrar)} AL ENTREGAR</span>` : ''}
       <div class="espacio"></div>
       ${esOp ? '' : `<label style="font-size:13px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="c-urgente" ${p.urgente ? 'checked' : ''}> Urgente</label>

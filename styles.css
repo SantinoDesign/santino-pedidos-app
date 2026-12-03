@@ -656,3 +656,5 @@ table.lista tfoot tr.total-lista td.c-saldo { white-space: nowrap; }
 #tar-hoy>details.arrastrando{opacity:.45}
 #tar-hoy>details.drop-antes{box-shadow:0 -4px 0 var(--azul)}
 #tar-hoy>details.drop-despues{box-shadow:0 4px 0 var(--azul)}
+/* Lista mesas / Lista proyectos (02-dic-2026): nombre de la lista al inicio de la barra de filtros */
+.filtros-v2 .titulo-lista { font-size: 15px; color: var(--azul, #0081A6); margin-right: 6px; white-space: nowrap; }
