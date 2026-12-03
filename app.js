@@ -555,7 +555,7 @@ function filtrar(lista, todasLasListas) {
   // "Pendientes míos" (Lista v2): lo que Harold tiene que resolver; se suman (un pedido entra si cumple CUALQUIERA de los marcados)
   if (cache.mios.size) { const pm = pendientesDe(listaActual()); l = l.filter(p => [...cache.mios].some(m => pm[m] && pm[m](p))); }
   const b = cache.busqueda.trim().toLowerCase(); if (!b) return l;
-  return l.filter(p => [p.numero, p.cliente, p.resumen, p.comuna, p.cotizacion_numero, p.observacion].join(' ').toLowerCase().includes(b));
+  return l.filter(p => [p.numero, p.cliente, p.cliente_final, p.resumen, p.comuna, p.cotizacion_numero, p.observacion].join(' ').toLowerCase().includes(b));
 }
 
 const PENDIENTES_MIOS = {
@@ -738,7 +738,7 @@ function pintarLista() {
     const celdaSil = r.sillasL1 ? (celdas ? celdaPieza(r.sil, p, r.sillasL1, r.sillasL2) : dos(r.sillasL1, r.sillasL2)) : '<span class="gris">-</span>';
     return sep + `<tr class="fila ${p.atrasado ? 'atrasado' : ''}" data-id="${p.id}">
       <td class="c-est">${mp ? `<span class="estado e-MOV" title="${esc(p.tipo_pedido)}: ${esc(mp.tipo)}, no se fabrica nada">${esc(COD_MOV[mp.tipo] || 'MOV')}</span>` : estadoHtml(p.estado, true)}</td><td class="c-num">${pend && !esOp && !mp ? `<button type="button" class="asa" data-asa="${p.id}" title="Arrastra para cambiar el orden del día (y de la ODT donde comparten taller) o, soltando en otro día, la fecha de entrega">⠿</button>` : ''}<a class="num ficha-num" href="#/pedido/${p.id}" title="Abrir la ficha">${esc(p.numero)}</a>${mp ? '' : lugarHtml(p)}</td>
-      <td class="c-cli"><div class="l1" title="${esc(p.cliente)}">${esc(abrev(p.cliente))}</div><div class="l2">${tipoHtml(p.tipo_pedido)} ${alertasPedido(p)} ${planoInstHtml(p)}</div></td>
+      <td class="c-cli"><div class="l1" title="${esc(p.cliente)}">${esc(abrev(p.cliente))}</div>${p.cliente_final ? `<div class="l2 cli-final" title="Cliente final">${esc(abrev(p.cliente_final))}</div>` : ''}<div class="l2">${tipoHtml(p.tipo_pedido)} ${alertasPedido(p)} ${planoInstHtml(p)}</div></td>
       <td class="c-mod" title="${esc(r.descripcion || '')}"><div class="l1">${esc(r.modelo)}</div>${r.especial ? `<div class="l2 parcial" title="Modelo de catálogo con especificaciones distintas: lleva 3D o plano especial">${esc(r.especialTxt || 'ESPECIAL')}</div>` : ''}${r.parcial ? `<div class="l2 parcial">${r.parcial}</div>` : ''}</td>
       <td class="c-med">${medL1 ? dos(medL1, medL2) : (r.cub.area === 'Carpintería' && ['En cola', 'Fabricación'].includes(r.cub.etapa) ? '<span class="falta-dato">por definir</span>' : '-')}</td>
       <td class="c-cub">${celdaCub}</td><td class="c-base">${celdaBase}</td>
@@ -1259,7 +1259,7 @@ async function vFicha(id) {
   const piezas = (p.piezas || []);
   const volverA = grupoRuta(p) === 'proyectos' ? '#/proyectos' : esOp ? '#/taller' : '#/lista';   // la ficha vuelve a su lista (Mesas o Proyectos, 02-dic-2026)
   app.innerHTML = barra(volverA) + `<div class="contenido">
-    <div class="encabezado"><a href="${volverA}">‹ Volver</a><h1>${esc(p.numero)} · ${esc(p.cliente)}</h1>${estadoHtml(p.estado)}${aMedida ? `<span class="chip medida">${esc(p.tipo_pedido.toUpperCase())}</span>` : ''}${(p.etiquetas || []).filter(t => !t.startsWith('A MEDIDA')).map(chip).join(' ')}
+    <div class="encabezado"><a href="${volverA}">‹ Volver</a><h1>${esc(p.numero)} · ${esc(p.cliente)}${p.cliente_final ? ` <small class="gris">para ${esc(p.cliente_final)}</small>` : ''}</h1>${estadoHtml(p.estado)}${aMedida ? `<span class="chip medida">${esc(p.tipo_pedido.toUpperCase())}</span>` : ''}${(p.etiquetas || []).filter(t => !t.startsWith('A MEDIDA')).map(chip).join(' ')}
       ${esOp && p.saldo_por_cobrar > 0 ? `<span class="chip saldo">COBRAR ${pesos(p.saldo_por_cobrar)} AL ENTREGAR</span>` : ''}
       <div class="espacio"></div>
       ${esOp ? '' : `<label style="font-size:13px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="c-urgente" ${p.urgente ? 'checked' : ''}> Urgente</label>
@@ -1595,11 +1595,13 @@ async function formEditarEntrega(p, despues) {
     <label class="campo">Recibe hasta <input name="hora_hasta" type="time" value="${hhmm(p.hora_hasta)}"></label>
     <label class="campo">Fecha de entrega real (garantía; vacía = sin entregar) <input name="entregado_en" type="date" value="${p.entregado_en ? String(p.entregado_en).slice(0, 10) : ''}"></label>
     <label class="campo">Cotización N° <input name="cotizacion_numero" value="${esc(p.cotizacion_numero || '')}" placeholder="Cot 3370"></label>
+    <label class="campo">Cliente final (si el cliente es un contratista, ej. Jorge) <input name="cliente_final" value="${esc(p.cliente_final || '')}" placeholder="Florencia Alcoholado"></label>
+    <label class="campo">Lista <select name="grupo_lista">${[['', 'Según el tipo'], ['mesas', 'Mesas (madera y metal)'], ['proyectos', 'Proyectos']].map(([v, t]) => `<option value="${v}" ${(p.grupo_lista || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="campo">Origen <select name="origen">${['WhatsApp', 'Instagram', 'Shopify', 'Fábrica', 'Tienda', 'Cliente directo', 'Correo', 'Colaborador', 'Interno'].map(t => `<option ${t === p.origen ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     ${camposOrigenHtml(p)}</div>
     <div class="acciones"><button type="button" class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario">Guardar</button></div></form>`);
   $('#f-ent').onsubmit = async ev => { ev.preventDefault(); const f = new FormData(ev.target); const v = k => (f.get(k) || '').trim() || null;
-    const cambios = { fecha_compra: v('fecha_compra'), fecha_comprometida: v('fecha_comprometida'), tipo_entrega: v('tipo_entrega'), instalacion: f.get('instalacion') === 'on', direccion_entrega: v('direccion_entrega'), comuna_entrega: v('comuna_entrega'), nota_entrega: v('nota_entrega'), hora_desde: v('hora_desde'), hora_hasta: v('hora_hasta'), cotizacion_numero: v('cotizacion_numero'), origen: v('origen'), ...leerOrigen(f), entregado_en: v('entregado_en') ? v('entregado_en') + 'T12:00:00' : null };
+    const cambios = { fecha_compra: v('fecha_compra'), fecha_comprometida: v('fecha_comprometida'), tipo_entrega: v('tipo_entrega'), instalacion: f.get('instalacion') === 'on', direccion_entrega: v('direccion_entrega'), comuna_entrega: v('comuna_entrega'), nota_entrega: v('nota_entrega'), hora_desde: v('hora_desde'), hora_hasta: v('hora_hasta'), cotizacion_numero: v('cotizacion_numero'), cliente_final: v('cliente_final'), grupo_lista: v('grupo_lista'), origen: v('origen'), ...leerOrigen(f), entregado_en: v('entregado_en') ? v('entregado_en') + 'T12:00:00' : null };
     if (f.get('acordada') === 'on') cambios.fecha_acordada = cambios.fecha_comprometida; else if (esAcordada(p)) cambios.fecha_acordada = null;   // 0102
     const { error } = await sb.from('pedido').update(cambios).eq('id', p.id); if (error) return aviso(errorDe(error), true);
     cerrarModal(); aviso('Entrega guardada'); despues(); };
@@ -2295,6 +2297,8 @@ function planificar(paradas, salida) {
    Una postventa o repuesto va con el tipo del pedido original (Macarena González con proyectos, Hernán Retamales con mesas). */
 const GRUPO_PROYECTOS = ['Proyecto', 'Mueble a medida'];
 function grupoRuta(p) {
+  if (p.grupo_lista) return p.grupo_lista;   // excepción por pedido (Harold 03-dic-2026: Solange y Lorena son de la línea madera y metal, van con las mesas; migración 0116)
+  const o = ['Postventa', 'Repuesto'].includes(p.tipo_pedido) && p.pedido_origen_id ? (cache.pedidos || []).find(x => x.id === p.pedido_origen_id) : null; if (o && o.grupo_lista) return o.grupo_lista;
   const t = ['Postventa', 'Repuesto'].includes(p.tipo_pedido) && p.pedido_origen_id ? ((cache.pedidos || []).find(x => x.id === p.pedido_origen_id) || {}).tipo_pedido || (cache.tipoOrigen || {})[p.pedido_origen_id] : p.tipo_pedido;
   return GRUPO_PROYECTOS.includes(t) ? 'proyectos' : 'mesas';
 }

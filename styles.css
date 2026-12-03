@@ -658,3 +658,6 @@ table.lista tfoot tr.total-lista td.c-saldo { white-space: nowrap; }
 #tar-hoy>details.drop-despues{box-shadow:0 4px 0 var(--azul)}
 /* Lista mesas / Lista proyectos (02-dic-2026): nombre de la lista al inicio de la barra de filtros */
 .filtros-v2 .titulo-lista { font-size: 15px; color: var(--azul, #0081A6); margin-right: 6px; white-space: nowrap; }
+
+/* Cliente final bajo el contratista en la Lista (Harold 03-dic-2026, migración 0116) */
+table.lista .l2.cli-final{color:var(--gris-1,#474747);font-size:12px;font-weight:500}
