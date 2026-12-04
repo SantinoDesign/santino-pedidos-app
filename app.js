@@ -26,8 +26,8 @@ const MESES_L = ['enero','febrero','marzo','abril','mayo','junio','julio','agost
 const DIAS = ['dom','lun','mar','mié','jue','vie','sáb'];
 function fecha(s, conDia) { if (!s) return '-'; const d = new Date(s.length > 10 ? s : s + 'T12:00:00'); return (conDia ? DIAS[d.getDay()] + ' ' : '') + String(d.getDate()).padStart(2, '0') + '-' + MESES[d.getMonth()]; }
 // Fecha tope (Harold 04-dic-2026): la pieza terminada ese día al cierre de la jornada de Juan (L a J 17:15, V 16:45, S 13:00); si no, horas extra ese día
-function finJornada(s) { const d = new Date(s + 'T12:00:00').getDay(); return d === 6 ? '13:00' : d === 5 ? '16:45' : '17:15'; }
-function topeHtml(s) { return s ? `<span class="tope" title="Fecha tope de término: la pieza terminada a más tardar este día al cierre de la jornada; si no, horas extra ese día">TOPE ${fecha(s, true)}<br>hasta ${finJornada(s)}</span>` : ''; }
+function finJornada(s) { const d = new Date(s + 'T12:00:00').getDay(); return d === 6 ? '' : d === 5 ? '16:45' : '17:15'; }   // sábado sin hora: a veces es medio día y a veces completo (Harold 04-dic)
+function topeHtml(s) { return s ? `<span class="tope" title="Fecha tope de término: la pieza terminada a más tardar este día al cierre de la jornada; si no, horas extra ese día">TOPE ${fecha(s, true)}${finJornada(s) ? '<br>hasta ' + finJornada(s) : ''}</span>` : ''; }
 function fechaHora(s) { if (!s) return ''; const d = new Date(s); return fecha(s) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 /* Fecha acordada con el cliente (Harold 11-nov, migración 0102): «compromisos que tengo de palabra con los clientes».
    ACORDADA en verde si la entrega es esa fecha; si la entrega se movió, en ámbar con la fecha que se le prometió. */
@@ -817,7 +817,7 @@ function tablaPiezasHtml(p, esOp) {
 function activarFechaMaestro(raiz, p, despues) {
   $$('[data-ftaller]', raiz).forEach(inp => { inp.onclick = ev => ev.stopPropagation(); inp.onchange = async () => {
     const id = Number(inp.dataset.ftaller), pz = (p.piezas || []).find(y => y.id === id), antes = pz && pz.fecha_taller;
-    try { const r = await rpc('editar_pieza', { p_linea_id: id, p_cambios: { fecha_taller: inp.value || null } }); actualizarPiezas(r); aviso('Fecha tope: ' + (inp.value ? fecha(inp.value, true) + ' · ' + finJornada(inp.value) : 'sin fecha'));
+    try { const r = await rpc('editar_pieza', { p_linea_id: id, p_cambios: { fecha_taller: inp.value || null } }); actualizarPiezas(r); aviso('Fecha tope: ' + (inp.value ? fecha(inp.value, true) : 'sin fecha'));
       anotarCambio(`fecha para el maestro (volver a ${antes ? fecha(antes) : 'sin fecha'})`, async () => { actualizarPiezas(await rpc('editar_pieza', { p_linea_id: id, p_cambios: { fecha_taller: antes || null } })); }); despues(); } catch (e) { aviso(errorDe(e), true); } }; });
 }
 /* Programar despacho en un paso (Harold 13-oct): estado DESPACHO PROGRAMADO más la fecha; Alexis también puede, confirmando que el cliente acordó el día. */
@@ -2051,7 +2051,7 @@ async function vOdt() {
   $$('[data-odt]').forEach(b => b.onclick = () => { cache.odt = b.dataset.odt; vOdt(); });
   $$('[data-ftaller]').forEach(inp => { inp.onclick = ev => ev.stopPropagation(); inp.onchange = async () => {
     const id = Number(inp.dataset.ftaller), pz = cache.pedidos.flatMap(q => q.piezas || []).find(y => y.id === id), antes = pz && pz.fecha_taller;
-    try { const r = await rpc('editar_pieza', { p_linea_id: id, p_cambios: { fecha_taller: inp.value || null } }); actualizarPiezas(r); aviso('Fecha tope: ' + (inp.value ? fecha(inp.value, true) + ' · ' + finJornada(inp.value) : 'sin fecha'));
+    try { const r = await rpc('editar_pieza', { p_linea_id: id, p_cambios: { fecha_taller: inp.value || null } }); actualizarPiezas(r); aviso('Fecha tope: ' + (inp.value ? fecha(inp.value, true) : 'sin fecha'));
       anotarCambio(`fecha para el maestro (volver a ${antes ? fecha(antes) : 'sin fecha'})`, async () => { actualizarPiezas(await rpc('editar_pieza', { p_linea_id: id, p_cambios: { fecha_taller: antes || null } })); });
       vOdt(); } catch (e) { aviso(errorDe(e), true); } }; });
   activarArrastreOdt($('#odt-ahora tbody'), ahora, () => vOdt());
