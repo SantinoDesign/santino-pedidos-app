@@ -147,6 +147,16 @@ function tarReagendar(t) {
   };
 }
 
+/* Plano en la tarea (Harold 04-dic-2026: "ponle un link para que vea el PDF y lo pueda imprimir", horizontal por defecto):
+   una marca [plano:<pedido_id>] en el detalle se muestra como botón que abre el visor de planos del pedido (el mismo de la ODT, que imprime
+   las hojas horizontales sin cambiar nada en la impresora). */
+function tarDetalleHtml(det) {
+  if (!det) return '';
+  const ids = [...det.matchAll(/\[plano:(\d+)\]/g)].map(m => m[1]);
+  const txt = det.replace(/\s*\[plano:\d+\]\s*/g, ' ').trim();
+  return (txt ? `<p class="tar-detalle">${esc(txt)}</p>` : '') +
+    ids.map(id => `<p><button type="button" class="btn primario" data-abrir-plano="${id}">📄 Ver e imprimir plano</button></p>`).join('');
+}
 function tarHtml(t, D) {
   const h = hoyISO(), hecha = !!t.hecha_en, atrasada = !hecha && t.fecha < h;
   const quien = t.responsable_nombre ? esc(t.responsable_nombre) : 'cualquiera';
@@ -158,7 +168,7 @@ function tarHtml(t, D) {
   return `<details class="seccion tar-tarea ${hecha ? 'hecha' : ''}" data-tarea="${t.id}" ${TAR.abiertas.has(t.id) ? 'open' : ''}>
     <summary>${hecha ? '' : tarAsa()}${nueva}<span class="tar-tit">${esc(t.titulo)}</span> ${estado}<span class="gris">${quien}${cuando}${n ? ` · ${n} contadas` : ''}${lectura}</span></summary>
     <div class="tar-cuerpo">
-      ${t.detalle ? `<p class="tar-detalle">${esc(t.detalle)}</p>` : ''}
+      ${tarDetalleHtml(t.detalle)}
       ${tarItemsHtml(t)}
       ${t.tipo === 'conteo_stock' ? tarConteoHtml(t, D) : ''}
       <div class="tar-pie">
