@@ -664,3 +664,28 @@ table.lista .l2.cli-final{color:var(--gris-1,#474747);font-size:12px;font-weight
 /* Fecha tope de término (Harold 04-dic-2026: en negrita, sin fondo negro) */
 .tope{display:block;max-width:100%;color:#000;font-weight:800;font-size:12px;line-height:1.25;margin-bottom:2px;white-space:nowrap}
 @media print{.tope{color:#000!important;font-size:11px}}
+/* Cocinas (CRM), 05-dic-2026 */
+.crm-tablero{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:10px;align-items:start;overflow-x:auto;padding-bottom:10px}
+.crm-col{display:flex;flex-direction:column;gap:7px;min-height:240px;min-width:200px}
+.crm-col.sobre{outline:2px dashed var(--azul);outline-offset:2px;border-radius:8px}
+.crm-nota{font-size:11px;color:var(--gris-3);padding:0 4px}
+.crm-tar{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;cursor:grab;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.crm-tar .t1{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.crm-tar .t1 .chip{margin-left:3px}
+.crm-tar .nombre{font-size:13px;font-weight:600;line-height:1.25}
+.crm-tar .gris{color:var(--gris-2)}
+.crm-tar.arrastrando{opacity:.4}
+.crm-prox{background:var(--azul-suave);color:var(--azul-osc);border-radius:4px;padding:3px 6px}
+.crm-prox.vencida{background:var(--rojo-fondo);color:var(--rojo-txt)}
+.crm-visita{font-weight:600;color:var(--azul-osc)}
+.crm-pie{display:flex;justify-content:space-between;gap:6px;font-size:11px;border-top:1px solid var(--linea);padding-top:4px}
+.crm-meta{margin-left:4px;color:var(--verde);font-weight:600;white-space:nowrap}
+.crm-meta.pendiente{color:var(--ambar-txt)}.crm-meta.error,.crm-meta.vencido{color:var(--rojo-txt)}.crm-meta.omitido{color:var(--gris-3);font-weight:400}
+.crm-alerta{padding:9px 12px;border-radius:6px;margin-bottom:10px;font-size:13px}
+.crm-alerta.rojo{background:var(--rojo-fondo);color:var(--rojo-txt)}
+.crm-alerta.ambar{background:var(--ambar);color:var(--ambar-txt)}
+.crm-form{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.crm-form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--gris-2)}
+.crm-form .ancho{grid-column:1/-1}
+.crm-hist{margin:4px 0;padding-left:18px;font-size:12px}
+@media (max-width:700px){.crm-form{grid-template-columns:1fr}}
