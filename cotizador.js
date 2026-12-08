@@ -578,6 +578,8 @@ function textoNegrita(doc, texto, x, y, maxW, tam, lh, color) {
   for (const { w, b } of palabras) { if (/^\s+$/.test(w)) { const nl = (w.match(/\n/g) || []).length; if (nl) { cx = x; cy += lh * nl; lineas += nl; } else cx += sp; continue; } doc.setFont('helvetica', b ? 'bold' : 'normal'); const ww = doc.getTextWidth(w); if (cx + ww > x + maxW && cx > x) { cx = x; cy += lh; lineas++; } doc.text(w, cx, cy); cx += ww; }
   doc.setFont('helvetica', 'normal'); return lineas * lh;
 }
+let firmaCache = null;
+async function firmaDataUrl() { if (firmaCache) return firmaCache; const b = await (await fetch('firma.png')).blob(); firmaCache = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); return firmaCache; }
 async function pdfCotizacion(c) {
   if (!c.numero) throw new Error('Emite la cotización (número) antes del PDF');
   if ((c.cuenta || 'empresa') === 'harold' && !CTAS_COT.harold.num) throw new Error('Faltan los datos de la cuenta de Harold (config_app, clave cuenta_harold): recarga el cotizador.');
@@ -625,6 +627,11 @@ async function pdfCotizacion(c) {
     if (t.ahorro > 0 && !sinFraseAhorro(c)) { doc.setFontSize(7.5); doc.setTextColor(...AZUL); doc.setFont('helvetica', 'bold'); const fl = fraseDcto(c).replace(' (', '\n(').split('\n'); doc.text(fl, bx + 4, y + 4); doc.setFont('helvetica', 'normal'); y += 1.5 + 3.5 * fl.length; }   // el monto del ahorro va en su propia línea (28-nov-2026: se salía del margen)
   }
   if (c.nota) { doc.setFontSize(8); doc.setTextColor(...GRIS); const tn = doc.splitTextToSize(c.nota, A); doc.text(tn, M, y + 4); y += 4.5 * tn.length + 2; }
+  /* firma de Harold bajo el total, con su nombre y cargo (Harold 19-nov-2026 y 08-dic-2026: «le da a la cotización un caché diferente», T-360) */
+  try { const fw = 42, fh = fw * 234 / 900, cx = W - M - 4 - fw / 2; if (y + fh + 16 > 282) { doc.addPage(); y = 20; }
+    doc.addImage(await firmaDataUrl(), 'PNG', cx - fw / 2, y + 3, fw, fh, 'firma', 'MEDIUM'); y += fh + 4;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.8); doc.setTextColor(...GRIS2); doc.text('Harold Ahumada', cx, y + 2, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.2); doc.setTextColor(...GRIS); doc.text('Fundador, Santino Design', cx, y + 5.6, { align: 'center' }); y += 7; } catch (e) { }
   /* pie: T&C y datos bancarios */
   const colW = (A - 10) / 2; doc.setFontSize(7);
   const hTyc = 11 + tycDe(c).reduce((h, tx, i) => h + 3.4 * doc.splitTextToSize(`${i + 1}. ${tx}`, colW - 2).length + 1, 0);   // alto real del pie: si no cabe, sube o pasa de hoja (28-nov-2026, Cot 3445 cortaba la garantía)
