@@ -1019,6 +1019,11 @@ async function abrirVisorPlanos(pedidoId, tipo = 'Plano') {
   document.body.appendChild(v);
   const urls = []; let blobActual = null, nombreActual = '', turno = 0;
   const cerrar = () => { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); };
+  /* Copia para IMPRIMIR en negro puro (Harold, 09-dic-2026): la HP imprime grises y colores como mancha o líneas pálidas y los maestros se confundieron;
+     lo oscuro pasa a negro, lo claro a blanco y solo el borde de los trazos queda en gris. */
+  const negroPuro = cv => { const x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height), q = d.data;
+    for (let k = 0; k < q.length; k += 4) { const g = 0.299 * q[k] + 0.587 * q[k + 1] + 0.114 * q[k + 2], v = g < 150 ? 0 : g > 235 ? 255 : (g - 150) * 255 / 85; q[k] = q[k + 1] = q[k + 2] = v; }
+    x.putImageData(d, 0, 0); };
   async function mostrar(i) {
     const mio = ++turno; const cont = $('.vp-paginas', v); cont.innerHTML = '<div class="vp-msg">Preparando el plano…</div>';
     $$('.vp-tabs button', v).forEach(b => b.classList.toggle('primario', Number(b.dataset.i) === i));
@@ -1028,7 +1033,7 @@ async function abrirVisorPlanos(pedidoId, tipo = 'Plano') {
       const pdf = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
       for (let n = 1; n <= pdf.numPages; n++) {
         const pag = await pdf.getPage(n); const vp0 = pag.getViewport({ scale: 1 });
-        const vp = pag.getViewport({ scale: 2000 / vp0.width }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        const vp = pag.getViewport({ scale: 2400 / vp0.width }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
         await pag.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
         /* Hoja horizontal (Harold 18-nov: "todas las impresiones en horizontal… como predeterminado, Alexis no maneja las impresiones"):
@@ -1037,9 +1042,9 @@ async function abrirVisorPlanos(pedidoId, tipo = 'Plano') {
         let jpgImp = null;
         if (c.width > c.height) {
           const r = document.createElement('canvas'); r.width = c.height; r.height = c.width; const cx = r.getContext('2d');
-          cx.translate(r.width, 0); cx.rotate(Math.PI / 2); cx.drawImage(c, 0, 0);
-          jpgImp = await new Promise(z => r.toBlob(z, 'image/jpeg', 0.88)); r.width = r.height = 0;
-        }
+          cx.translate(r.width, 0); cx.rotate(Math.PI / 2); cx.drawImage(c, 0, 0); negroPuro(r);
+          jpgImp = await new Promise(z => r.toBlob(z, 'image/jpeg', 0.92)); r.width = r.height = 0;
+        } else { negroPuro(c); jpgImp = await new Promise(z => c.toBlob(z, 'image/jpeg', 0.92)); }
         c.width = c.height = 0;
         if (mio !== turno) return;
         const u = URL.createObjectURL(jpg); urls.push(u); if (n === 1) cont.innerHTML = '';
