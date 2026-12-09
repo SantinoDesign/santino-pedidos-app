@@ -308,19 +308,29 @@ table.odt a.cli-edit:hover{color:var(--azul)}
 table.odt input.f-taller{min-height:26px;padding:1px 3px;font-size:11px;width:100%;max-width:120px}
 col.c-fecha{width:9.5%}col.c-num{width:5%}col.c-cli{width:11%}col.c-pieza{width:10%}col.c-madera{width:9%}col.c-medidas{width:14%}col.c-forma{width:5%}col.c-ctd{width:3.5%}col.c-term{width:8%}col.c-indic{width:13.5%}col.c-mover{width:2.5%}col.c-estado{width:9%}
 .odt-print{page:odt}
-@page odt{size:8.5in 13in landscape;margin:8mm 7mm}
+@page odt{size:13in 8.5in;margin:8mm 7mm}   /* oficio horizontal; «8.5in 13in landscape» no es válido en CSS y se ignoraba */
 @media print{
-  .odt-print table.odt{font-size:12px;min-width:0;width:100%}
-  .odt-print table.odt th,.odt-print table.odt td{padding:3px 4px;line-height:1.25;font-size:12px;color:#000}
-  .odt-print table.odt .l2{color:#333;font-size:10.5px}
+  /* ODT impresa para el maestro (Harold 09-dic-2026): oficio horizontal, letra grande (don Juan usa lentes), sin las columnas N°, Form., Ctd y Entrega/Rev. (el N° va bajo el cliente; el formato y la cantidad, bajo la pieza) */
+  .odt-print table.odt{font-size:16px;min-width:0;width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .odt-print table.odt th,.odt-print table.odt td{padding:3px 6px;line-height:1.2;font-size:16px;color:#000;border-width:1.5px}
+  .odt-print table.odt th{font-size:14px}
+  .odt-print table.odt .l2{color:#222;font-size:13px}
   .odt-print table.odt td.num{color:#000}
   .odt-print table.odt tr{break-inside:avoid;page-break-inside:avoid}
   .odt-print table.odt thead{display:table-header-group}
-  .odt-print table.odt a.cli-edit{color:#000;text-decoration:none;font-weight:600}
-  .odt-print col.c-fecha{width:7%}.odt-print col.c-num{width:4.5%}.odt-print col.c-cli{width:11.5%}.odt-print col.c-pieza{width:11%}.odt-print col.c-madera{width:8.5%}.odt-print col.c-medidas{width:15%}.odt-print col.c-forma{width:4.5%}.odt-print col.c-ctd{width:3%}.odt-print col.c-term{width:8%}.odt-print col.c-indic{width:17%}.odt-print col.c-hecho{width:4%}.odt-print col.c-rev{width:6%}
+  .odt-print table.odt a.cli-edit{color:#000;text-decoration:none;font-weight:700}
+  .odt-print col.c-fecha{width:11%}.odt-print col.c-cli{width:12%}.odt-print col.c-pieza{width:15%}.odt-print col.c-madera{width:10%}.odt-print col.c-medidas{width:15%}.odt-print col.c-term{width:15%}.odt-print col.c-indic{width:16%}.odt-print col.c-hecho{width:5%}
+  .odt-print .tope{font-size:15px!important;font-weight:700}
+  .odt-print col.c-num,.odt-print col.c-forma,.odt-print col.c-ctd,.odt-print col.c-rev,.odt-print th.num,.odt-print td.num,.odt-print th.forma,.odt-print td.forma,.odt-print th.ctd,.odt-print td.ctd,.odt-print th.rev,.odt-print td.rev{display:none!important}
   .odt-print col.c-estado,.odt-print col.no-imprimir{display:none}
   .odt-print .caja-ok{border:1.5px solid #333!important}
-  .odt-print .titulo-print{font-size:13px;margin:0 0 6px}
+  .odt-print .titulo-print{font-size:20px;margin:0 0 5px}
+  .odt-print tr.franja-print{display:table-row}
+  .odt-print tr.franja-print td{background:#000;color:#fff;font-size:22px;padding:6px 10px}
+  .odt-print tr.franja-print td div{font-size:16px;font-weight:400}
+  .odt-print tr.franja-print.nueva-hoja{break-before:page;page-break-before:always}
+}
+tr.franja-print{display:none}
 }
 
 /* ===== Lista v2 (Harold 13-oct-2026, variante B aprobada): anchos fijos, dos líneas por celda, semanas, celdas-botón por pieza ===== */
@@ -512,7 +522,7 @@ table.lista tr.fila-prov{cursor:pointer}@media (hover:hover){table.lista tr.fila
    tocar nada en el cuadro de impresión; Carta o A4 caben las dos (alto útil 262 mm). Antes: @page A4 horizontal, que la tablet ignoraba. */
 @page visor{size:portrait;margin:8mm}
 @media print{
-  body>*:not(#visor-plano){display:none!important}
+  body:has(#visor-plano)>*:not(#visor-plano){display:none!important}   /* solo cuando el visor de planos está abierto; antes ocultaba todo al imprimir (ODT incluida) */
   #visor-plano{position:static;display:block;background:#fff}
   #visor-plano .vp-barra{display:none!important}
   #visor-plano .vp-paginas{overflow:visible;padding:0;page:visor}
