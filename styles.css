@@ -314,9 +314,8 @@ col.c-fecha{width:9.5%}col.c-num{width:5%}col.c-cli{width:11%}col.c-pieza{width:
   .odt-print table.odt{font-size:16px;min-width:0;width:100%;table-layout:fixed;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   /* la HP de Harold imprime gris la letra y las líneas finas: se engrosa un poco el trazo para que salga negro firme */
   .odt-print,.odt-print *{color:#000!important;-webkit-text-stroke:.35px #000}
-  .odt-print tr.franja-print td,.odt-print tr.franja-print td *{color:#fff!important;-webkit-text-stroke:0}
   .odt-print table.odt th,.odt-print table.odt td{padding:3px 6px;line-height:1.2;font-size:16px;color:#000;border-width:2px;border-color:#000}
-  .odt-print table.odt th{font-size:14px}
+  .odt-print table.odt th{font-size:14px;background:#fff!important}   /* sin rellenos de gris ni de color: la HP los imprime como mancha */
   .odt-print table.odt .l2{color:#222;font-size:13px}
   .odt-print table.odt td.num{color:#000}
   .odt-print table.odt tr{break-inside:avoid;page-break-inside:avoid}
@@ -329,7 +328,8 @@ col.c-fecha{width:9.5%}col.c-num{width:5%}col.c-cli{width:11%}col.c-pieza{width:
   .odt-print .caja-ok{border:1.5px solid #333!important}
   .odt-print .titulo-print{font-size:20px;margin:0 0 5px}
   .odt-print tr.franja-print{display:table-row}
-  .odt-print tr.franja-print td{background:#000;color:#fff;font-size:22px;padding:6px 10px}
+  /* franja SOLO con recuadro, nunca rellena de negro: gasta el tóner (Harold, 09-dic-2026) */
+  .odt-print tr.franja-print td{background:#fff!important;color:#000!important;font-size:22px;padding:6px 10px;border:4px solid #000!important}
   .odt-print tr.franja-print td div{font-size:16px;font-weight:400}
   .odt-print tr.franja-print.nueva-hoja{break-before:page;page-break-before:always}
 }
