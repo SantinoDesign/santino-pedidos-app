@@ -28,9 +28,16 @@ function fecha(s, conDia) { if (!s) return '-'; const d = new Date(s.length > 10
 // Fecha tope (Harold 04-dic-2026): la pieza terminada ese día al cierre de la jornada de Juan (L a J 17:15, V 16:45, S 13:00); si no, horas extra ese día
 /* Calendario del taller (Harold, 09-dic-2026): 24-dic se trabaja hasta mediodía; 25-dic y 1-ene son feriado; el sábado y el domingo no se cuentan como día de producción.
    Antes de fechar una ODT, mirar siempre el calendario real (00_Config/scripts/calendario_taller.py). */
-const MEDIO_DIA_TALLER = new Set(['2026-12-24', '2026-12-31']), FERIADOS_TALLER = new Set(['2026-12-25', '2027-01-01']);
+const MEDIO_DIA_TALLER = new Set(['2026-12-24', '2026-12-31']), FERIADOS_TALLER = new Set(['2026-12-25', '2027-01-01', '2027-03-26']), LIBRES_TALLER = new Set(['2026-12-07']);   // LIBRES: días hábiles que Harold dejó libres por cambio de feriado (el feriado cambiado se trabaja)
 function finJornada(s) { if (FERIADOS_TALLER.has(s)) return 'feriado'; if (MEDIO_DIA_TALLER.has(s)) return 'mediodía'; const d = new Date(s + 'T12:00:00').getDay(); return d === 6 ? '' : d === 5 ? '16:45' : '17:15'; }   // sábado sin hora: a veces es medio día y a veces completo (Harold 04-dic)
-function avisoCalendario(s) { if (!s) return ''; const d = new Date(s + 'T12:00:00').getDay(); return FERIADOS_TALLER.has(s) ? 'feriado' : d === 6 ? 'sábado' : d === 0 ? 'domingo' : ''; }   // la fecha tope cae en un día sin producción normal (calendario del taller, 09-dic-2026)
+function avisoCalendario(s) {   // la fecha tope cae en un día sin producción normal, o es un día sándwich (Harold decide si se cambia el día; calendario del taller, 09-dic-2026)
+  if (!s) return '';
+  const d = new Date(s + 'T12:00:00'), dow = d.getDay(), mas = n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  if (FERIADOS_TALLER.has(s)) return 'feriado'; if (LIBRES_TALLER.has(s)) return 'día libre por cambio'; if (dow === 6) return 'sábado'; if (dow === 0) return 'domingo';
+  if (dow === 1 && FERIADOS_TALLER.has(mas(1))) return 'día sándwich: ¿se cambia el día?';
+  if (dow === 5 && FERIADOS_TALLER.has(mas(-1))) return 'día sándwich: ¿se cambia el día?';
+  return '';
+}
 function topeHtml(s) { const av = avisoCalendario(s); return s ? `<span class="tope" title="Fecha tope de término: la pieza terminada a más tardar este día al cierre de la jornada; si no, horas extra ese día">TOPE ${fecha(s, true)}${finJornada(s) && finJornada(s) !== 'feriado' ? '<br>hasta ' + finJornada(s) : ''}</span>${av ? `<div class="l2 rojo no-imprimir" title="Esta fecha tope cae en un día sin producción normal: revisa el calendario del taller">⚠ ${av}</div>` : ''}` : ''; }
 function fechaHora(s) { if (!s) return ''; const d = new Date(s); return fecha(s) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 /* Fecha acordada con el cliente (Harold 11-nov, migración 0102): «compromisos que tengo de palabra con los clientes».
