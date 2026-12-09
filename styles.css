@@ -308,18 +308,21 @@ table.odt a.cli-edit:hover{color:var(--azul)}
 table.odt input.f-taller{min-height:26px;padding:1px 3px;font-size:11px;width:100%;max-width:120px}
 col.c-fecha{width:9.5%}col.c-num{width:5%}col.c-cli{width:11%}col.c-pieza{width:10%}col.c-madera{width:9%}col.c-medidas{width:14%}col.c-forma{width:5%}col.c-ctd{width:3.5%}col.c-term{width:8%}col.c-indic{width:13.5%}col.c-mover{width:2.5%}col.c-estado{width:9%}
 .odt-print{page:odt}
-@page odt{size:13in 8.5in;margin:8mm 7mm}   /* oficio horizontal; «8.5in 13in landscape» no es válido en CSS y se ignoraba */
+@page odt{size:11in 8.5in;margin:8mm}   /* CARTA horizontal: es el papel de la bandeja de Harold (en oficio la hoja salía cortada, 09-dic-2026) */
 @media print{
   /* ODT impresa para el maestro (Harold 09-dic-2026): oficio horizontal, letra grande (don Juan usa lentes), sin las columnas N°, Form., Ctd y Entrega/Rev. (el N° va bajo el cliente; el formato y la cantidad, bajo la pieza) */
-  .odt-print table.odt{font-size:16px;min-width:0;width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .odt-print table.odt th,.odt-print table.odt td{padding:3px 6px;line-height:1.2;font-size:16px;color:#000;border-width:1.5px}
+  .odt-print table.odt{font-size:16px;min-width:0;width:100%;table-layout:fixed;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* la HP de Harold imprime gris la letra y las líneas finas: se engrosa un poco el trazo para que salga negro firme */
+  .odt-print,.odt-print *{color:#000!important;-webkit-text-stroke:.35px #000}
+  .odt-print tr.franja-print td,.odt-print tr.franja-print td *{color:#fff!important;-webkit-text-stroke:0}
+  .odt-print table.odt th,.odt-print table.odt td{padding:3px 6px;line-height:1.2;font-size:16px;color:#000;border-width:2px;border-color:#000}
   .odt-print table.odt th{font-size:14px}
   .odt-print table.odt .l2{color:#222;font-size:13px}
   .odt-print table.odt td.num{color:#000}
   .odt-print table.odt tr{break-inside:avoid;page-break-inside:avoid}
   .odt-print table.odt thead{display:table-header-group}
   .odt-print table.odt a.cli-edit{color:#000;text-decoration:none;font-weight:700}
-  .odt-print col.c-fecha{width:11%}.odt-print col.c-cli{width:12%}.odt-print col.c-pieza{width:15%}.odt-print col.c-madera{width:10%}.odt-print col.c-medidas{width:15%}.odt-print col.c-term{width:15%}.odt-print col.c-indic{width:16%}.odt-print col.c-hecho{width:5%}
+  .odt-print col.c-fecha{width:11%}.odt-print col.c-cli{width:12%}.odt-print col.c-pieza{width:14%}.odt-print col.c-madera{width:10%}.odt-print col.c-medidas{width:14%}.odt-print col.c-term{width:14%}.odt-print col.c-indic{width:20%}.odt-print col.c-hecho{width:5%}
   .odt-print .tope{font-size:15px!important;font-weight:700}
   .odt-print col.c-num,.odt-print col.c-forma,.odt-print col.c-ctd,.odt-print col.c-rev,.odt-print th.num,.odt-print td.num,.odt-print th.forma,.odt-print td.forma,.odt-print th.ctd,.odt-print td.ctd,.odt-print th.rev,.odt-print td.rev{display:none!important}
   .odt-print col.c-estado,.odt-print col.no-imprimir{display:none}
