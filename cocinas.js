@@ -25,7 +25,7 @@ const CRM_ETAPAS = [
 ];
 const CRM_NOTA = { cierre_amable: 'Un solo cierre tras 2 mensajes sin respuesta', reentrada: 'Se retoma a los 60 a 90 días', ganado: 'Con pedido ligado', visita_agendada: 'Llegan solas del calendario', cotizado: 'Llegan solas con la cotización' };
 const CRM_EVENTO = { Schedule: 'Visita', Cotizado: 'Cotizado', Purchase: 'Venta' };
-const CRM = { filtro: '' };
+const CRM = { filtro: '', agenda: false, sem: 0 };
 const crmEtiqueta = k => (CRM_ETAPAS.find(e => e[0] === k) || [k, k])[1];
 const crmDias = s => s ? Math.max(0, Math.floor((Date.now() - new Date(s).getTime()) / 864e5)) : null;
 function crmRango(r) {
@@ -64,12 +64,40 @@ async function vCocinas() {
     calViejo ? `<div class="crm-alerta ambar" title="El Apps Script de hola@ lee el calendario cada 15 minutos">El calendario de visitas ${ultimaLectura ? 'no se lee desde el ' + esc(fechaHora(ultimaLectura)) : 'todavía no se ha leído'}: las visitas nuevas no entran solas.</div>` : '',
   ].join('');
   app.innerHTML = barra('#/cocinas') + `<div class="sub"><span><strong>Cocinas:</strong> ${D.leads.length} clientes · ${n('visita_agendada')} visitas agendadas · ${n('cotizado') + n('seguimiento_1') + n('seguimiento_2')} cotizados en curso · ${n('ganado')} ganados</span>
-      <input id="crm-buscar" placeholder="Buscar nombre, comuna o teléfono" value="${esc(CRM.filtro)}" style="min-width:240px"></div>
-    <div class="contenido">${alertas}<div class="crm-tablero">${CRM_ETAPAS.map(([k, t, bg, fg]) => {
+      <span class="crm-acc"><button class="btn chico ${CRM.agenda ? 'primario' : 'borde'}" id="crm-agenda-btn">Agenda</button><input id="crm-buscar" placeholder="Buscar nombre, comuna o teléfono" value="${esc(CRM.filtro)}" style="min-width:200px"></span></div>
+    <div class="contenido">${alertas}<div id="crm-agenda"></div><div class="crm-tablero">${CRM_ETAPAS.map(([k, t, bg, fg]) => {
       const items = D.leads.filter(l => l.etapa === k).filter(crmCoincide).sort(crmOrden);
       return `<div class="crm-col" data-etapa="${k}"><div class="col-cab" style="background:${bg};color:${fg}"><span>${t}</span><span class="n">${items.length}</span></div>${CRM_NOTA[k] ? `<div class="crm-nota">${CRM_NOTA[k]}</div>` : ''}${items.map(crmTarjeta).join('')}</div>`;
     }).join('')}</div></div>`;
   crmActivar();
+}
+
+// Agenda de la semana (Harold, 09-dic-2026): lunes a sábado con las visitas por hora y lo que toca cada día; se despliega con el botón Agenda.
+const CRM_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const crmISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function crmLunes(off) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return d; }
+function crmAgenda(D) {
+  const lun = crmLunes(CRM.sem), hoy = crmISO(new Date());
+  const vivos = D.leads.filter(l => !['ganado', 'perdido'].includes(l.etapa));
+  const dias = CRM_DIAS.map((nom, i) => {
+    const d = new Date(lun); d.setDate(lun.getDate() + i); const iso = crmISO(d);
+    const vis = vivos.filter(l => l.visita_en && crmISO(new Date(l.visita_en)) === iso).sort((a, b) => new Date(a.visita_en) - new Date(b.visita_en));
+    const toca = vivos.filter(l => l.proxima_fecha === iso && !vis.includes(l));
+    const hh = l => { const x = new Date(l.visita_en); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
+    return `<div class="ag-dia ${iso === hoy ? 'hoy' : ''}"><div class="ag-cab">${nom} ${d.getDate()}</div>
+      ${vis.map(l => `<div class="ag-i ag-v" data-id="${l.id}" title="${esc(l.proxima_accion || '')}"><strong>${hh(l)}</strong> ${esc(l.nombre)}${l.comuna ? ` <span class="gris">${esc(l.comuna)}</span>` : ''} <a class="crm-wa" href="${crmWa(l.telefono)}" target="_blank" rel="noopener">WSP</a></div>`).join('')}
+      ${toca.map(l => `<div class="ag-i ag-t" data-id="${l.id}" title="${esc(l.proxima_accion || '')}"><strong>${esc(l.nombre)}</strong> <span class="gris">${esc((l.proxima_accion || '').slice(0, 70))}</span></div>`).join('')}
+      ${vis.length || toca.length ? '' : '<div class="gris ag-vacio">Libre</div>'}</div>`;
+  }).join('');
+  const fin = new Date(lun); fin.setDate(lun.getDate() + 5);
+  return `<div class="crm-agenda"><div class="ag-barra"><button class="btn chico borde" data-ag="-1">‹</button><strong>Semana del ${lun.getDate()} al ${fin.getDate()} de ${fin.toLocaleDateString('es-CL', { month: 'long' })}</strong><button class="btn chico borde" data-ag="1">›</button>${CRM.sem ? '<button class="btn chico borde" data-ag="0">Esta semana</button>' : ''}</div><div class="ag-dias">${dias}</div></div>`;
+}
+function crmAgendaPintar() {
+  const c = $('#crm-agenda'); if (!c || !CRM.datos) return;
+  c.innerHTML = CRM.agenda ? crmAgenda(CRM.datos) : '';
+  const bt = $('#crm-agenda-btn'); if (bt) bt.className = 'btn chico ' + (CRM.agenda ? 'primario' : 'borde');
+  $$('[data-ag]').forEach(x => x.onclick = () => { CRM.sem = x.dataset.ag === '0' ? 0 : CRM.sem + Number(x.dataset.ag); crmAgendaPintar(); });
+  $$('.ag-i').forEach(x => x.onclick = ev => { if (ev.target.closest('a')) return; crmFicha(Number(x.dataset.id)); });
 }
 function crmCoincide(l) {
   const f = norm0(CRM.filtro); if (!f) return true;
@@ -91,13 +119,15 @@ function crmTarjeta(l) {
   const docs = [l.cot_numero ? `<a href="#/cotizacion/${l.cotizacion_id}" class="cod">Cot ${l.cot_numero}</a>` : '', l.ped_numero ? `<a href="#/pedido/${l.pedido_id}" class="cod">${esc(l.ped_numero)}</a>` : ''].filter(Boolean).join(' ');
   const malo = (l.meta || []).some(m => m.estado === 'error' || m.estado === 'vencido') ? ' <span class="crm-meta error" title="Un aviso a Meta no salió: abre la ficha">Meta ⚠</span>' : '';
   return `<div class="crm-tar ${l.prioridad === 'baja' ? 'baja' : ''}" draggable="true" data-id="${l.id}" data-etapa="${l.etapa}">
-    <div class="t1"><span class="nombre">${esc(l.nombre || l.telefono)}</span><a class="crm-wa" href="${crmWa(l.telefono)}" target="_blank" rel="noopener" title="Abrir el chat en WhatsApp Web">WhatsApp</a></div>
-    <div class="gris">${[esc(l.comuna || ''), dias != null ? `<span title="Último mensaje ${esc(fechaHora(l.ultimo_mensaje_en))}${l.ultimo_de ? ' de ' + (l.ultimo_de === 'cliente' ? 'el cliente' : 'Santino') : ''}">${dias} d</span>` : '', docs].filter(Boolean).join(' · ')}${alta ? ' ' + alta : ''}${teToca ? ' <span class="chip urgente" title="El último mensaje es del cliente">TE TOCA</span>' : ''}${malo}</div>
+    <div class="t1"><span class="nombre">${esc(l.nombre || l.telefono)}</span><a class="crm-wa" href="${crmWa(l.telefono)}" target="_blank" rel="noopener" title="Abrir el chat en WhatsApp Web">WSP</a></div>
+    <div class="gris">${[l.comuna ? `<span class="com">${esc(l.comuna)}</span>` : '', dias != null ? `<span title="Último mensaje ${esc(fechaHora(l.ultimo_mensaje_en))}${l.ultimo_de ? ' de ' + (l.ultimo_de === 'cliente' ? 'el cliente' : 'Santino') : ''}">${dias} d</span>` : '', docs].filter(Boolean).join(' · ')}${alta ? ' ' + alta : ''}${teToca ? ' <span class="chip urgente" title="El último mensaje es del cliente">TE TOCA</span>' : ''}${malo}</div>
     ${visita}${prox}
   </div>`;
 }
 
 function crmActivar() {
+  const ab = $('#crm-agenda-btn'); if (ab) ab.onclick = () => { CRM.agenda = !CRM.agenda; crmAgendaPintar(); };
+  crmAgendaPintar();
   const b = $('#crm-buscar'); if (b) b.oninput = () => { CRM.filtro = b.value; const pos = b.selectionStart; vCocinasPintar(); const nb = $('#crm-buscar'); nb.focus(); nb.setSelectionRange(pos, pos); };
   const r = $('#crm-reintentar'); if (r) r.onclick = async () => { try { const n = await rpc('crm_reintentar', {}); aviso(`Reintentando ${n} aviso${n === 1 ? '' : 's'}`); setTimeout(() => vCocinas().catch(() => {}), 4000); } catch (e) { aviso(errorDe(e), true); } };
   $$('[data-ligar-visita]').forEach(x => x.onclick = () => crmLigarVisita(x.dataset.ligarVisita));

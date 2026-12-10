@@ -678,8 +678,23 @@ table.lista .l2.cli-final{color:var(--gris-1,#474747);font-size:12px;font-weight
 .tope{display:block;max-width:100%;color:#000;font-weight:800;font-size:12px;line-height:1.25;margin-bottom:2px;white-space:nowrap}
 @media print{.tope{color:#000!important;font-size:11px}}
 /* Cocinas (CRM), 05-dic-2026 */
-.crm-tablero{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:10px;align-items:start;overflow-x:auto;padding-bottom:10px}
-.crm-col{display:flex;flex-direction:column;gap:7px;min-height:240px;min-width:200px}
+.crm-tablero{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(96px,1fr);gap:6px;align-items:start;overflow-x:auto;padding-bottom:10px}
+.crm-col{display:flex;flex-direction:column;gap:6px;min-height:240px;min-width:0;container-type:inline-size;container-name:crm}
+.crm-col .col-cab{font-size:12px;gap:4px}
+.crm-tar .t1{flex-wrap:wrap}
+/* Se achica con la ventana: a columna angosta queda lo importante (nombre, WSP, visita y qué toca) */
+@container crm (max-width:170px){.crm-tar{padding:5px 6px}.crm-tar .nombre{font-size:12px}.crm-wa{font-size:10px;padding:0 6px}.crm-prox{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11px}.crm-nota{display:none}.col-cab{font-size:11px}}
+@container crm (max-width:125px){.crm-prox{display:none}.crm-tar .gris .com{display:none}.crm-visita{font-size:11px}.crm-tar .chip{font-size:9px;padding:0 4px}}
+.crm-acc{display:flex;gap:8px;align-items:center}
+.crm-agenda{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.ag-barra{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.ag-dias{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ag-dia{border:1px solid var(--linea);border-radius:6px;padding:5px 6px;min-height:70px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.ag-dia.hoy{border-color:var(--azul);background:var(--azul-suave)}
+.ag-cab{font-weight:700;color:var(--azul-osc)}
+.ag-i{cursor:pointer;line-height:1.25}.ag-v{background:var(--azul-claro);border-radius:4px;padding:2px 4px}.ag-t{border-left:3px solid var(--ambar-txt);padding-left:4px}
+.ag-vacio{font-size:11px}
+@media (max-width:900px){.ag-dias{grid-template-columns:repeat(2,1fr)}}
 .crm-col.sobre{outline:2px dashed var(--azul);outline-offset:2px;border-radius:8px}
 .crm-nota{font-size:11px;color:var(--gris-3);padding:0 4px}
 .crm-tar{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;cursor:grab;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
