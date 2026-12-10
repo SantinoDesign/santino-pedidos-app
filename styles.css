@@ -694,6 +694,8 @@ table.lista .l2.cli-final{color:var(--gris-1,#474747);font-size:12px;font-weight
 .ag-cab{font-weight:700;color:var(--azul-osc)}
 .ag-i{cursor:pointer;line-height:1.25}.ag-v{background:var(--azul-claro);border-radius:4px;padding:2px 4px}.ag-t{border-left:3px solid var(--ambar-txt);padding-left:4px}
 .ag-vacio{font-size:11px}
+.ag-dia.pasado{opacity:.55}
+.ag-atras summary{cursor:pointer;color:var(--rojo-txt);font-weight:600}
 @media (max-width:900px){.ag-dias{grid-template-columns:repeat(2,1fr)}}
 .crm-col.sobre{outline:2px dashed var(--azul);outline-offset:2px;border-radius:8px}
 .crm-nota{font-size:11px;color:var(--gris-3);padding:0 4px}

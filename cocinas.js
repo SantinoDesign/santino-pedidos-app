@@ -82,12 +82,15 @@ function crmAgenda(D) {
   const dias = CRM_DIAS.map((nom, i) => {
     const d = new Date(lun); d.setDate(lun.getDate() + i); const iso = crmISO(d);
     const vis = vivos.filter(l => l.visita_en && crmISO(new Date(l.visita_en)) === iso).sort((a, b) => new Date(a.visita_en) - new Date(b.visita_en));
-    const toca = vivos.filter(l => l.proxima_fecha === iso && !vis.includes(l));
+    const pasado = iso < hoy;
+    const toca = pasado ? [] : vivos.filter(l => l.proxima_fecha === iso && !vis.includes(l));
+    const atras = iso === hoy ? vivos.filter(l => l.proxima_fecha && l.proxima_fecha < hoy && !(l.visita_en && crmISO(new Date(l.visita_en)) >= hoy)) : [];
     const hh = l => { const x = new Date(l.visita_en); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
-    return `<div class="ag-dia ${iso === hoy ? 'hoy' : ''}"><div class="ag-cab">${nom} ${d.getDate()}</div>
+    return `<div class="ag-dia ${iso === hoy ? 'hoy' : ''} ${pasado ? 'pasado' : ''}"><div class="ag-cab">${nom} ${d.getDate()}</div>
       ${vis.map(l => `<div class="ag-i ag-v" data-id="${l.id}" title="${esc(l.proxima_accion || '')}"><strong>${hh(l)}</strong> ${esc(l.nombre)}${l.comuna ? ` <span class="gris">${esc(l.comuna)}</span>` : ''} <a class="crm-wa" href="${crmWa(l.telefono)}" target="_blank" rel="noopener">WSP</a></div>`).join('')}
       ${toca.map(l => `<div class="ag-i ag-t" data-id="${l.id}" title="${esc(l.proxima_accion || '')}"><strong>${esc(l.nombre)}</strong> <span class="gris">${esc((l.proxima_accion || '').slice(0, 70))}</span></div>`).join('')}
-      ${vis.length || toca.length ? '' : '<div class="gris ag-vacio">Libre</div>'}</div>`;
+      ${atras.length ? `<details class="ag-atras"><summary>${atras.length} atrasadas</summary>${atras.map(l => `<div class="ag-i ag-t" data-id="${l.id}" title="${esc(l.proxima_accion || '')}"><strong>${esc(l.nombre)}</strong> <span class="gris">${esc((l.proxima_accion || '').slice(0, 60))}</span></div>`).join('')}</details>` : ''}
+      ${vis.length || toca.length || atras.length ? '' : '<div class="gris ag-vacio">Libre</div>'}</div>`;
   }).join('');
   const fin = new Date(lun); fin.setDate(lun.getDate() + 5);
   return `<div class="crm-agenda"><div class="ag-barra"><button class="btn chico borde" data-ag="-1">‹</button><strong>Semana del ${lun.getDate()} al ${fin.getDate()} de ${fin.toLocaleDateString('es-CL', { month: 'long' })}</strong><button class="btn chico borde" data-ag="1">›</button>${CRM.sem ? '<button class="btn chico borde" data-ag="0">Esta semana</button>' : ''}</div><div class="ag-dias">${dias}</div></div>`;
