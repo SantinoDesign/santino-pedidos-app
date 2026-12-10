@@ -80,22 +80,20 @@ const CRM_PRIO = { alta: 0, media: 1, baja: 2 };
 function crmOrden(a, b) { return (CRM_PRIO[a.prioridad] ?? 1) - (CRM_PRIO[b.prioridad] ?? 1) || String(a.proxima_fecha || '9').localeCompare(String(b.proxima_fecha || '9')) || b.id - a.id; }
 
 function crmTarjeta(l) {
+  // Tarjeta liviana (Harold, 09-dic-2026): solo lo que se necesita de un vistazo (nombre, WhatsApp, visita, qué toca); el resto
+  // (formulario, perfil, anuncio, avisos a Meta, cotización completa) vive en la ficha, que se abre con un clic.
   const dias = crmDias(l.ultimo_mensaje_en);
   const teToca = l.ultimo_de === 'cliente' && !['ganado', 'perdido'].includes(l.etapa);
-  const prio = l.prioridad ? `<span class="chip ${l.prioridad === 'alta' ? 'urgente' : l.prioridad === 'media' ? 'saldo' : ''}">${l.prioridad.toUpperCase()}</span>` : '';
-  const perfil = l.perfil === 'dudoso' ? '<span class="chip pago" title="Perfil dudoso">¿perfil?</span>' : l.perfil === 'no' ? '<span class="chip atrasado" title="No es nuestro perfil">sin perfil</span>' : '';
-  const form = [crmRango(l.rango), crmPlazo(l.plazo)].filter(Boolean).join(' · ');
+  const alta = l.prioridad === 'alta' ? '<span class="chip urgente">ALTA</span>' : '';
   const vencida = l.proxima_fecha && l.proxima_fecha < hoyISO();
-  const prox = l.proxima_accion ? `<div class="crm-prox ${vencida ? 'vencida' : ''}">${l.proxima_fecha ? `<strong>${fecha(l.proxima_fecha, true)}</strong> ` : ''}${esc(l.proxima_accion)}</div>` : '';
+  const prox = l.proxima_accion ? `<div class="crm-prox ${vencida ? 'vencida' : ''}" title="${esc(l.proxima_accion)}">${l.proxima_fecha ? `<strong>${fecha(l.proxima_fecha, true)}</strong> ` : ''}${esc(l.proxima_accion)}</div>` : '';
   const visita = l.visita_en && new Date(l.visita_en) > new Date() ? `<div class="crm-visita">Visita ${crmHora(l.visita_en)}</div>` : '';
-  const docs = [l.cot_numero ? `<a href="#/cotizacion/${l.cotizacion_id}" class="cod">Cot ${l.cot_numero}${l.cot_total ? ' · ' + crmMillones(l.cot_total) : ''}</a>` : '',
-    l.ped_numero ? `<a href="#/pedido/${l.pedido_id}" class="cod">${esc(l.ped_numero)}${l.ped_total ? ' · ' + crmMillones(l.ped_total) : ''}</a>` : ''].filter(Boolean).join(' ');
-  const meta = (l.meta || []).map(m => `<span class="crm-meta ${m.estado}" title="${esc(CRM_EVENTO[m.evento])}: ${esc(m.estado)}${m.error ? ' · ' + esc(m.error) : ''}">${esc(CRM_EVENTO[m.evento])} ${m.estado === 'enviado' ? '✓' : m.estado === 'pendiente' ? '…' : m.estado === 'omitido' ? '–' : '⚠'}</span>`).join('');
-  return `<div class="crm-tar" draggable="true" data-id="${l.id}" data-etapa="${l.etapa}">
-    <div class="t1"><span class="nombre">${esc(l.nombre || l.telefono)}</span><span>${prio}${perfil}</span></div>
-    <div class="gris">${esc(l.comuna || '')}${dias != null ? ` · <span title="Último mensaje ${esc(fechaHora(l.ultimo_mensaje_en))}${l.ultimo_de ? ' de ' + (l.ultimo_de === 'cliente' ? 'el cliente' : 'Santino') : ''}">${dias} d</span>` : ''}${teToca ? ' <span class="chip urgente" title="El último mensaje es del cliente">TE TOCA</span>' : ''} · <a href="${crmWa(l.telefono)}" target="_blank" rel="noopener" title="Abrir el chat en WhatsApp Web">WhatsApp</a></div>
-    ${form ? `<div class="gris">${esc(form)}</div>` : ''}${visita}${prox}${docs ? `<div>${docs}</div>` : ''}
-    ${meta || l.anuncio ? `<div class="crm-pie"><span class="gris">${esc(crmAnuncio(l.anuncio))}</span><span>${meta ? 'Meta ' + meta : ''}</span></div>` : ''}
+  const docs = [l.cot_numero ? `<a href="#/cotizacion/${l.cotizacion_id}" class="cod">Cot ${l.cot_numero}</a>` : '', l.ped_numero ? `<a href="#/pedido/${l.pedido_id}" class="cod">${esc(l.ped_numero)}</a>` : ''].filter(Boolean).join(' ');
+  const malo = (l.meta || []).some(m => m.estado === 'error' || m.estado === 'vencido') ? ' <span class="crm-meta error" title="Un aviso a Meta no salió: abre la ficha">Meta ⚠</span>' : '';
+  return `<div class="crm-tar ${l.prioridad === 'baja' ? 'baja' : ''}" draggable="true" data-id="${l.id}" data-etapa="${l.etapa}">
+    <div class="t1"><span class="nombre">${esc(l.nombre || l.telefono)}</span><a class="crm-wa" href="${crmWa(l.telefono)}" target="_blank" rel="noopener" title="Abrir el chat en WhatsApp Web">WhatsApp</a></div>
+    <div class="gris">${[esc(l.comuna || ''), dias != null ? `<span title="Último mensaje ${esc(fechaHora(l.ultimo_mensaje_en))}${l.ultimo_de ? ' de ' + (l.ultimo_de === 'cliente' ? 'el cliente' : 'Santino') : ''}">${dias} d</span>` : '', docs].filter(Boolean).join(' · ')}${alta ? ' ' + alta : ''}${teToca ? ' <span class="chip urgente" title="El último mensaje es del cliente">TE TOCA</span>' : ''}${malo}</div>
+    ${visita}${prox}
   </div>`;
 }
 

@@ -688,7 +688,10 @@ table.lista .l2.cli-final{color:var(--gris-1,#474747);font-size:12px;font-weight
 .crm-tar .nombre{font-size:13px;font-weight:600;line-height:1.25}
 .crm-tar .gris{color:var(--gris-2)}
 .crm-tar.arrastrando{opacity:.4}
-.crm-prox{background:var(--azul-suave);color:var(--azul-osc);border-radius:4px;padding:3px 6px}
+.crm-prox{background:var(--azul-suave);color:var(--azul-osc);border-radius:4px;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crm-tar.baja{opacity:.72}
+.crm-wa{flex:none;font-size:11px;font-weight:600;border:1px solid var(--azul);color:var(--azul-osc);border-radius:12px;padding:1px 8px;text-decoration:none;background:#fff}
+.crm-wa:hover{background:var(--azul-suave)}
 .crm-prox.vencida{background:var(--rojo-fondo);color:var(--rojo-txt)}
 .crm-visita{font-weight:600;color:var(--azul-osc)}
 .crm-pie{display:flex;justify-content:space-between;gap:6px;font-size:11px;border-top:1px solid var(--linea);padding-top:4px}
