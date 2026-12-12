@@ -532,7 +532,7 @@ function filasDocumento(c) {
     const p = Number(l.precio) || 0, n = cantCot(l.cantidad), pn = Number(l.precio_normal) || 0, ivai = l.iva_incluido !== false;
     const unit = emp ? (ivai ? Math.round(p / 1.19) : p) : p, ltot = emp ? (ivai ? Math.round(p * n / 1.19) : p * n) : p * n;
     const unitDisp = pn > 0 ? (emp ? (ivai ? Math.round(pn / 1.19) : pn) : pn) : unit;
-    filas.push({ n: rn++, desc: l.descripcion || '', sub: l.sub || '', ctd: n, unit: unitDisp, total: ltot, dcto: pn > 0 ? Math.round((1 - p / pn) * 100) + '%' : '', gris: p === 0 && !(pn > 0) });   // $0 con precio normal = regalo visible al 100% (Harold, 13-nov-2026)
+    filas.push({ n: rn++, desc: l.descripcion || '', sub: l.sub || '', ctd: n, unit: unitDisp, total: ltot, dcto: pn > 0 ? Math.round((1 - p / pn) * 100) + '%' : '', gris: p === 0 && !(pn > 0), azul: /^(Diseño 3D|Proceso de diseño)/.test(l.descripcion || '') });   // proceso de diseño en azul Santino (Harold 12-dic-2026: «el proceso, eso es importante»)   // $0 con precio normal = regalo visible al 100% (Harold, 13-nov-2026)
   }
   while (rn <= 5) filas.push({ n: rn++, blank: true });
   return { filas, hayDcto, emp };
@@ -608,7 +608,7 @@ async function pdfCotizacion(c) {
   for (const f of filas) {
     if (y > 250) { doc.addPage(); y = 18; cab(); }
     if (f.blank) { doc.setFontSize(7.5); doc.setTextColor(221); doc.text(String(f.n), cols[0][0] + wN / 2, y + 6.5, { align: 'center' }); y += 10.5; doc.line(M, y, W - M, y); continue; }
-    const col = f.gris ? [170, 170, 170] : NEGRO; const descW = wDesc - 8;
+    const col = f.azul ? AZUL : f.gris ? [170, 170, 170] : NEGRO; const descW = wDesc - 8;
     const alto = textoNegrita(doc, f.desc, cols[1][0] + 4, y + 5.2, descW, 8.5, 4.2, col) + (f.sub ? textoNegrita(doc, f.sub, cols[1][0] + 4, y + 5.2 + 4.2 * Math.ceil(doc.splitTextToSize(f.desc.replace(/\*\*/g, ''), descW).length), descW, 7, 3.6, [136, 136, 136]) : 0);
     const h = Math.max(9, alto + 3.5);
     doc.setFontSize(7.5); doc.setTextColor(f.gris ? 170 : 85); doc.text(String(f.n), cols[0][0] + wN / 2, y + 5.2, { align: 'center' });
