@@ -32,11 +32,11 @@ button{font:inherit}
 #info{position:absolute;left:12px;top:12px;max-width:min(520px,calc(100% - 24px));background:#fff;border:2px solid var(--ink);border-radius:12px;padding:12px 14px;display:none;z-index:2}
 #info b{display:block;font-size:19px;line-height:1.25}
 #info .med{font-size:28px;font-weight:700;margin-top:4px;white-space:nowrap}
-#info small{display:block;color:var(--gris);font-size:15px}
+#info small{display:block;color:var(--gris);font-size:16px}
 #info .acc{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 #info .acc button{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:600;font-size:16px;color:var(--ink);cursor:pointer}
 #info .acc button.x{border-color:var(--linea);font-weight:400}
-#hint{position:absolute;right:12px;top:12px;font-size:14px;color:var(--gris);text-align:right;pointer-events:none}
+#hint{position:absolute;right:12px;top:12px;font-size:16px;color:var(--gris);text-align:right;pointer-events:none}
 #ctl{grid-area:ctl;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 12px;border-top:2px solid var(--ink)}
 .g{display:flex;gap:4px;align-items:center}
 #ctl button{min-height:48px;padding:0 14px;border:2px solid var(--linea);background:#fff;border-radius:10px;font-size:16px;color:var(--ink);cursor:pointer}
@@ -44,12 +44,24 @@ button{font:inherit}
 #ctl .fuerte{border-color:var(--ink);font-weight:700}
 #ctl button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 #sep{flex:1 1 300px;display:flex;align-items:center;gap:8px}
-#sep span{font-size:15px;color:var(--gris);white-space:nowrap}
+#sep span{font-size:16px;color:var(--gris);white-space:nowrap}
 input[type=range]{flex:1;width:0;height:48px;accent-color:var(--ink);cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
 #msg{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;color:var(--gris);text-align:center;padding:20px}
 #msg a{color:var(--azul)}
 .oculto{display:none!important}
+/* Correcciones de Harold (13-dic-2026): en pantalla angosta los módulos pasan a una lista desplegable; letra de 16 px o más (maestros con lentes) */
+.sel{display:none;flex:1;min-height:48px;font:600 17px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:10px;padding:0 10px}
+#selMuebles{border-color:var(--azul);color:var(--azul)}
+#leyenda{position:absolute;left:12px;bottom:12px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;z-index:2;max-height:calc(100% - 24px);overflow:auto;font-size:16px}
+#leyenda div{display:flex;align-items:center;gap:10px;margin:4px 0}
+#leyenda i{flex:none;width:34px;height:24px;border:1px solid #888;border-radius:4px;background-size:120px 120px;background-blend-mode:multiply}
+#leyenda b{display:block;margin-bottom:4px}
+@media (max-width:700px){
+  #mods,#muebles{display:none}
+  .sel{display:block}
+  #selMuebles.vacio{display:none}
+}
 @media (max-width:820px),(max-aspect-ratio:1/1){
   #hint{display:none}
   .fila{flex-wrap:wrap}
@@ -59,7 +71,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
   #sep{flex-basis:100%}
   #ctl{gap:8px}
   .g{flex-wrap:wrap}
-  #ctl button{min-height:46px;padding:0 10px;font-size:15px}
+  #ctl button{min-height:48px;padding:0 10px;font-size:16px}
   #ctl .pm{min-width:46px}
 }
 </style>
@@ -69,17 +81,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 <body>
 <header id="top">
   <div class="fila"><h1 id="titulo">Vista 3D</h1><nav id="muebles" class="chips" aria-label="Muebles del pedido"></nav><button id="cerrar" type="button">Cerrar</button></div>
+  <select id="selMuebles" class="sel vacio" aria-label="Mueble"></select>
   <nav id="mods" class="chips" aria-label="Módulos"></nav>
+  <select id="selMods" class="sel" aria-label="Módulo"></select>
 </header>
 <main id="view"><div id="msg">Cargando el 3D…</div>
   <div id="info" role="status"></div>
+  <div id="leyenda" class="oculto" role="note"></div>
   <div id="hint">Un dedo gira · dos dedos zoom y mover<br>Toca una pieza: medida · puertas y cajones se abren al tocarlos</div>
 </main>
 <footer id="ctl">
-  <div id="sep"><span>Separar</span><button class="pm" data-k="-0.1" aria-label="Juntar piezas">−</button><input id="k" type="range" min="0" max="100" value="50" aria-label="Separar piezas"><button class="pm" data-k="0.1" aria-label="Separar piezas">+</button></div>
-  <div class="g"><span style="font-size:15px;color:var(--gris)">Zoom</span><button class="pm" data-z="1.3" aria-label="Alejar">−</button><button class="pm" data-z="0.77" aria-label="Acercar">+</button></div>
+  <div id="sep"><span>Separar</span><button class="pm" data-k="-0.1" aria-label="Juntar piezas">−</button><input id="k" type="range" min="0" max="100" value="0" aria-label="Separar piezas"><button class="pm" data-k="0.1" aria-label="Separar piezas">+</button></div>
+  <div class="g"><span style="font-size:16px;color:var(--gris)">Zoom</span><button class="pm" data-z="1.3" aria-label="Alejar">−</button><button class="pm" data-z="0.77" aria-label="Acercar">+</button></div>
   <div class="g"><button data-v="frente">Frente</button><button data-v="iso">3D</button><button data-v="atras">Atrás</button><button data-v="arriba">Arriba</button></div>
   <div class="g"><button id="puertas" class="oculto" aria-pressed="false">Abrir puertas</button><button id="cajones" class="oculto" aria-pressed="false">Sacar cajones</button></div>
+  <button id="mats" aria-pressed="false">Materiales</button>
   <button id="centrar" class="fuerte">Centrar</button>
 </footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -95,6 +111,7 @@ $('#cerrar').onclick = () => { if (enMarco) parent.postMessage({ visor3d: 'cerra
 
 // ---------- datos: documentos «Modelo 3D» del pedido (o ?json=<url> para probar sin la base) ----------
 async function cargarDatos() {
+  if (window.MODELO_3D) return window.MODELO_3D;   // versión suelta (Artifact o archivo local): el modelo viene en modelo.js
   const urls = qs.getAll('json');
   if (urls.length) return { titulo: qs.get('titulo') || 'Prueba', docs: await Promise.all(urls.map(async (u) => ({ nombre: '', datos: await (await fetch(u)).json() }))) };
   const pid = Number(qs.get('p'));
@@ -200,6 +217,58 @@ function geometria(p) {
   return g;
 }
 
+// ---------- texturas por material (Harold, 13-dic-2026): el maestro distingue de qué material es cada pieza ----------
+// Se dibujan en el propio código (canvas), sin imágenes de terceros. Son claras y se multiplican por el color del material.
+const TEX = {};
+function lienzo(dibujar) { const c = document.createElement('canvas'); c.width = c.height = 512; dibujar(c.getContext('2d'), 512); return c; }
+let semilla = 7; const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+const DIBUJO = {
+  veta: (g, N) => {   // veta de madera a lo largo de U (horizontal en la imagen): repite sin costura
+    g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 9; i++) { const y = azar() * N, h = 12 + azar() * 40; g.fillStyle = `rgba(120,80,40,${0.04 + azar() * 0.05})`; for (const dy of [-N, 0, N]) g.fillRect(0, y + dy, N, h); }
+    for (let i = 0; i < 95; i++) {
+      const y0 = azar() * N, A = 2 + azar() * 9, f = (1 + Math.floor(azar() * 3)) * 2 * Math.PI / N, ph = azar() * 6.28, f2 = (3 + Math.floor(azar() * 4)) * 2 * Math.PI / N;
+      g.strokeStyle = `rgba(70,40,15,${0.08 + azar() * 0.22})`; g.lineWidth = 0.6 + azar() * 2.2;
+      for (const dy of [-N, 0, N]) { g.beginPath(); for (let x = 0; x <= N; x += 4) { const y = y0 + dy + A * Math.sin(x * f + ph) + 1.5 * Math.sin(x * f2 + ph * 2); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    }
+  },
+  mdf: (g, N) => { g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(90,60,30,${0.05 + azar() * 0.16})`; g.fillRect(azar() * N, azar() * N, 1 + azar() * 1.5, 1 + azar() * 1.5); } },
+  trasera: (g, N) => {   // panel de 3 mm: trama fina y pareja, distinta del MDF
+    g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.fillStyle = 'rgba(60,60,60,0.16)';
+    for (let x = 0; x < N; x += 8) for (let y = 0; y < N; y += 8) g.fillRect(x + ((y / 8) % 2) * 4, y, 2, 2);
+    g.strokeStyle = 'rgba(60,60,60,0.10)'; g.lineWidth = 1; for (let y = 0; y < N; y += 32) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(N, y + 0.5); g.stroke(); }
+  },
+  metal: (g, N) => { g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); for (let i = 0; i < 700; i++) { const y = azar() * N; g.fillStyle = `rgba(${azar() < 0.5 ? '40,40,50' : '255,255,255'},${0.05 + azar() * 0.18})`; g.fillRect(0, y, N, 0.6 + azar()); } },
+  led: (g, N) => { g.fillStyle = '#fff6c8'; g.fillRect(0, 0, N, N); for (let x = 8; x < N; x += 32) { const r = g.createRadialGradient(x, N / 2, 0, x, N / 2, 16); r.addColorStop(0, '#ffffff'); r.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = r; g.fillRect(x - 16, 0, 32, N); g.fillStyle = '#ffffff'; g.fillRect(x - 4, N / 2 - 4, 8, 8); } },
+  vidrio: (g, N) => { g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.fillStyle = 'rgba(255,255,255,0.9)'; for (const o of [-N, 0, N]) { g.beginPath(); g.moveTo(o + 60, 0); g.lineTo(o + 120, 0); g.lineTo(o + 120 - N * 0.4, N); g.lineTo(o + 60 - N * 0.4, N); g.fill(); } g.fillStyle = 'rgba(150,200,215,0.35)'; g.fillRect(0, 0, N, N); },
+};
+const TIPO_TEX = { encina: 'veta', encina_h: 'veta', tablero: 'veta', tablero_v: 'veta', tablero_h: 'veta', tapa: 'veta', mdf: 'mdf', trasera: 'trasera', aluminio: 'metal', led: 'led', vidrio: 'vidrio' };
+const ESCALA_TEX = { veta: 700, mdf: 260, trasera: 220, metal: 400, led: 300, vidrio: 900 };   // mm que cubre la imagen
+function textura(tipo) {
+  if (TEX[tipo]) return TEX[tipo];
+  semilla = 7 + tipo.length * 131;
+  const c = lienzo(DIBUJO[tipo]), t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.userData.url = c.toDataURL('image/jpeg', 0.8);
+  return (TEX[tipo] = t);
+}
+// UV en milímetros reales: en cada cara, U sigue la veta. La veta va por el lado largo de la pieza; «_h» = horizontal, «_v» = vertical.
+function uvVeta(geo, p, tipo) {
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = new Float32Array(pos.count * 2);
+  const d = [p.b[3] - p.b[0], p.b[5] - p.b[2], p.b[4] - p.b[1]];   // x, alto, fondo en el mundo del visor
+  const veta = /_h$/.test(p.mat) ? (d[0] >= d[2] ? 0 : 2) : /_v$/.test(p.mat) ? 1 : d.indexOf(Math.max(...d));
+  const esc = ESCALA_TEX[tipo] || 600;
+  for (let i = 0; i < pos.count; i++) {
+    const n = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))], t = n.indexOf(Math.max(...n));
+    const ejes = [0, 1, 2].filter((e) => e !== t);
+    let a = ejes.includes(veta) ? veta : (d[ejes[0]] >= d[ejes[1]] ? ejes[0] : ejes[1]);
+    const b = ejes.find((e) => e !== a);
+    uv[2 * i] = pos.getComponent(i, a) / esc; uv[2 * i + 1] = pos.getComponent(i, b) / esc;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 // ---------- un mueble: piezas, módulos, puertas y cajones ----------
 const luz = (hex) => { const c = new THREE.Color(hex); return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b; };
 function armarMueble(doc, bisagras) {
@@ -207,22 +276,24 @@ function armarMueble(doc, bisagras) {
   const grupo = new THREE.Group(); grupo.visible = false; scene.add(grupo);
   const colTab = /^#[0-9a-f]{6}$/i.test(D.color_tablero || '') ? new THREE.Color(D.color_tablero).getHex() : 0xd9b48a;
   // colores por material (R-450: en pantalla va en colores); el tablero visible toma el color que trae el JSON
-  const COLOR = { tablero_v: colTab, tablero_h: colTab, tablero: colTab, encina: 0xd9b48a, encina_h: 0xd9b48a, tapa: 0xd9b48a, mdf: 0xb9a586, trasera: 0xeeece6, aluminio: 0xc3c7cc, led: 0xfff1a8, vidrio: 0xbfe3ee, referencia: 0xe8742c };
-  const NOMBRE = { tablero_v: 'Tablero, veta vertical', tablero_h: 'Tablero, veta horizontal', tablero: 'Tablero', encina: 'Encina', encina_h: 'Encina (veta horizontal)', mdf: 'MDF', trasera: 'Trasera 3 mm', tapa: 'Tapa 15 mm', led: 'LED', aluminio: 'Aluminio', vidrio: 'Vidrio', referencia: 'Referencia (no se fabrica)' };
+  const COLOR = { tablero_v: colTab, tablero_h: colTab, tablero: colTab, encina: 0xd9b48a, encina_h: 0xd9b48a, tapa: 0xd9b48a, mdf: 0xb9a586, trasera: 0xeeece6, aluminio: 0xc3c7cc, led: 0xfff1a8, vidrio: 0xbfe3ee, referencia: 0xe8742c, router: 0xe8742c, tubo: 0xe8742c, tv: 0xe8742c };
+  const NOMBRE = { tablero_v: 'Tablero, veta vertical', tablero_h: 'Tablero, veta horizontal', tablero: 'Tablero', encina: 'Encina', encina_h: 'Encina (veta horizontal)', mdf: 'MDF', trasera: 'Trasera 3 mm', tapa: 'Tapa 15 mm', led: 'LED', aluminio: 'Aluminio', vidrio: 'Vidrio', referencia: 'Referencia (no se fabrica)', router: 'Referencia (no se fabrica)', tubo: 'Referencia (no se fabrica)', tv: 'Referencia (no se fabrica)' };
   const mats = {}, lineas = {};
-  const matDe = (p) => mats[p.mat] ||= new THREE.MeshLambertMaterial({ color: COLOR[p.mat] ?? 0xe0e0e0, ...(p.mat === 'led' ? { emissive: 0xffe680, emissiveIntensity: 0.6 } : {}), ...(p.mat === 'referencia' ? { emissive: 0xe8742c, emissiveIntensity: 0.25 } : {}), ...(p.mat === 'vidrio' ? { transparent: true, opacity: 0.4, depthWrite: false } : {}), ...caraBase });
+  const esRefMat = (m) => ['referencia', 'router', 'tubo', 'tv'].includes(m);
+  const matDe = (p) => mats[p.mat] ||= new THREE.MeshLambertMaterial({ color: COLOR[p.mat] ?? 0xe0e0e0, ...(TIPO_TEX[p.mat] ? { map: textura(TIPO_TEX[p.mat]) } : {}), ...(p.mat === 'led' ? { emissive: 0xffe680, emissiveIntensity: 0.6 } : {}), ...(esRefMat(p.mat) ? { emissive: 0xe8742c, emissiveIntensity: 0.25 } : {}), ...(p.mat === 'vidrio' ? { transparent: true, opacity: 0.4, depthWrite: false } : {}), ...caraBase });
   // aristas oscuras; en un tablero oscuro (Negro Natural) van grises para que se vean
   const linDe = (p) => { const c = COLOR[p.mat] ?? 0xe0e0e0, clave = luz(c) < 0.35 ? 'claro' : 'oscuro'; return lineas[clave] ||= new THREE.LineBasicMaterial({ color: clave === 'claro' ? 0x9c9c9c : 0x2b2118 }); };
 
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const p of P) if (p.mat !== 'referencia') for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p.b[i]); hi[i] = Math.max(hi[i], p.b[i + 3]); }
+  for (const p of P) if (!esRefMat(p.mat)) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p.b[i]); hi[i] = Math.max(hi[i], p.b[i + 3]); }
   const C = lo.map((v, i) => (v + hi[i]) / 2);
   const mundo = (x, y, z) => new THREE.Vector3(x - C[0], z - C[2], -(y - C[1]));
   const volumen = (b) => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
   const refGrande = 200 * 200 * 30;   // una referencia grande (TV) va de fantasma; enchufe, driver y sensor van chicos y en naranjo
 
   const todas = P.map((p, i) => {
-    const geo = geometria(p), ref = p.mat === 'referencia' || /referencia/i.test(p.pieza), fantasma = ref && volumen(p.b) > refGrande;
+    const geo = geometria(p), ref = esRefMat(p.mat) || /referencia/i.test(p.pieza) || /cliente/i.test(p.puerta?.grupo || ''), fantasma = ref && volumen(p.b) > refGrande;
+    if (!ref && TIPO_TEX[p.mat]) uvVeta(geo, p, TIPO_TEX[p.mat]);
     const malla = new THREE.Mesh(geo, fantasma ? mFantasma : matDe(p));
     const bordes = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), fantasma ? lRef : linDe(p));
     if (fantasma) bordes.computeLineDistances();
@@ -242,6 +313,11 @@ function armarMueble(doc, bisagras) {
     const o = todas.find((t) => t.p.pieza === bz.puerta && (!bz.modulo || t.p.modulo === bz.modulo)); if (!o) continue;
     const eje = new THREE.Vector3(bz.eje[0], bz.eje[2], -bz.eje[1]).normalize();
     o.puerta = { pivote: mundo(...bz.punto), eje, ang: THREE.MathUtils.degToRad(bz.ang) };
+    puertas.push(o);
+  }
+  for (const o of todas) {
+    const bz = o.p.puerta; if (o.puerta || !bz || !Array.isArray(bz.punto) || !Array.isArray(bz.eje)) continue;
+    o.puerta = { pivote: mundo(...bz.punto), eje: new THREE.Vector3(bz.eje[0], bz.eje[2], -bz.eje[1]).normalize(), ang: THREE.MathUtils.degToRad(bz.ang) };
     puertas.push(o);
   }
   // cajones: «Frente cajón N» y «Caja cajón N …» del mismo módulo salen juntos 380 mm hacia el frente
@@ -288,11 +364,11 @@ function armarMueble(doc, bisagras) {
     // el módulo se aleja del centro del mueble en proporción a dónde está (abajo baja, a la izquierda va a la izquierda)
     const d = m.cen.clone().sub(cenTodo); m.n = new THREE.Vector3(d.x / medTodo.x, d.y / medTodo.y, d.z / medTodo.z);
     m.off = m.n.clone().multiplyScalar(Emod);
-    if (extra.get(m.id)?.sep) m.off = new THREE.Vector3(...extra.get(m.id).sep);
+    if (Array.isArray(extra.get(m.id)?.sep)) m.off = new THREE.Vector3(...extra.get(m.id).sep);
     if (extra.get(m.id)?.corto) m.corto = extra.get(m.id).corto;
   }
   // módulos con el mismo centro (una caja que envuelve a otra, como el contorno con inglete del rack): el más grande sube
-  const libres = modulos.filter((m) => !m.soloRef && !extra.get(m.id)?.sep);
+  const libres = modulos.filter((m) => !m.soloRef && !Array.isArray(extra.get(m.id)?.sep));
   for (const m of libres) {
     const juntos = libres.filter((x) => x.n.distanceTo(m.n) < 0.15);
     if (juntos.length < 2) continue;
@@ -333,11 +409,18 @@ function pintar() { for (const o of M.todas) o.malla.material = o === tocada && 
 const navM = $('#muebles'), navMod = $('#mods');
 navM.onclick = (e) => { const b = e.target.closest('button'); if (b) elegirMueble(Number(b.dataset.i), true); };
 navMod.onclick = (e) => { const b = e.target.closest('button'); if (b) abrir(b.dataset.id, true); };
+const selM = $('#selMuebles'), selMod = $('#selMods');   // en pantalla angosta: lista desplegable (Harold, 13-dic-2026)
+selM.onchange = () => elegirMueble(Number(selM.value), true);
+selMod.onchange = () => abrir(selMod.value, true);
+const escH = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function elegirMueble(i, animar) {
   if (M) M.grupo.visible = false;
   M = muebles[i] || muebles[0]; M.grupo.visible = true;
   for (const b of navM.children) b.setAttribute('aria-pressed', Number(b.dataset.i) === muebles.indexOf(M));
   navMod.innerHTML = [`<button data-id="todo">Todo</button>`, ...M.modulos.filter((m) => !m.soloRef).map((m) => `<button data-id="${m.id}" title="${m.id}">${m.corto.replace(/</g, '&lt;')}</button>`)].join('');
+  selMod.innerHTML = [`<option value="todo">Todo el mueble</option>`, ...M.modulos.filter((m) => !m.soloRef).map((m) => `<option value="${m.id}">${escH(m.id + ' · ' + m.corto)}</option>`)].join('');
+  selM.value = String(muebles.indexOf(M));
+  pintarLeyenda();
   $('#puertas').classList.toggle('oculto', !M.puertas.length);
   $('#cajones').classList.toggle('oculto', !M.cajones.size);
   botonesAbrir();
@@ -347,14 +430,25 @@ function abrir(id, animar, kIni) {
   actual = M.modulos.some((m) => m.id === id && !m.soloRef) ? id : 'todo';
   sola = null; tocada = null; mostrarInfo(null); pintar();
   for (const b of navMod.children) b.setAttribute('aria-pressed', b.dataset.id === actual);
+  selMod.value = actual;
   navMod.querySelector(`[data-id="${actual}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  const meta = kIni != null ? Math.max(0, Math.min(1, Number(kIni))) : actual === 'todo' ? 0.5 : 0.7;
+  const meta = kIni != null ? Math.max(0, Math.min(1, Number(kIni))) : 0;   // abre armado; el maestro separa con la barra (Harold, 13-dic-2026)
   $('#k').value = Math.round(meta * 100);
   kAnim = animar && meta > 0 ? { de: 0, a: meta, t0: performance.now(), dur: 900 } : null;
   k = kAnim ? 0 : meta;
   colocar();
   encuadrar(vista, animar, meta);
 }
+
+// ---------- leyenda de materiales: qué textura es cada material ----------
+function pintarLeyenda() {
+  const vistos = [...new Set(M.todas.filter((o) => !o.ref).map((o) => o.p.mat))];
+  $('#leyenda').innerHTML = '<b>Materiales</b>' + vistos.map((m) => {
+    const t = TIPO_TEX[m], c = '#' + (M.matDe({ mat: m }).color.getHexString());
+    return `<div><i style="background-color:${c};${t ? `background-image:url(${textura(t).userData.url})` : ''}"></i>${escH(M.NOMBRE[m] || m)}${/^tablero/.test(m) && M.tablero ? ' · ' + escH(M.tablero) : ''}</div>`;
+  }).join('');
+}
+$('#mats').onclick = () => { const l = $('#leyenda'), ver = l.classList.toggle('oculto') === false; $('#mats').setAttribute('aria-pressed', ver); };
 
 // ---------- puertas y cajones ----------
 function botonesAbrir() {
@@ -490,6 +584,8 @@ try {
   if (titulo) $('#titulo').append(Object.assign(document.createElement('span'), { textContent: ' · ' + titulo }));
   document.title = 'Vista 3D · ' + (titulo || muebles[0].nombre);
   navM.innerHTML = muebles.length > 1 ? muebles.map((m, i) => `<button data-i="${i}">${m.nombre.replace(/</g, '&lt;')}</button>`).join('') : '';
+  selM.innerHTML = muebles.map((m, i) => `<option value="${i}">${escH(m.nombre)}</option>`).join(''); selM.classList.toggle('vacio', muebles.length < 2);
+  if (window.MODELO_3D) $('#cerrar').classList.add('oculto');   // versión suelta: no hay app a la que volver
   $('#msg')?.remove();
   view.prepend(renderer.domElement);
   ro.observe(view);

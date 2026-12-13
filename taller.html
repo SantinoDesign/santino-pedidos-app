@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0081A6">
+<title>Taller · Santino</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icono-192.png">
+<style>
+/* Vista Taller (13-dic-2026, migración 0125): la ODT del taller del maestro en su celular (Android vertical primero), con planos, cortes
+   y el 3D de cada pedido. Misma app y mismo acceso que la de pedidos; el rol «maestro» entra directo aquí.
+   Nunca muestra montos, saldos, abonos ni teléfono, correo o dirección del cliente (R-327): la función taller_odt no los entrega.
+   Letra de 16 px o más y botones grandes: maestros mayores, con lentes. */
+:root{color-scheme:light;--ink:#161616;--gris:#474747;--azul:#0081A6;--linea:#cfcfcf;--rojo:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f3f3f3;color:var(--ink);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select{font:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:21px;flex:1;line-height:1.2}
+header h1 small{display:block;font-size:16px;font-weight:400;opacity:.9}
+header button,header select{min-height:48px;padding:0 14px;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px;font-weight:600;font-size:17px}
+header select option{color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:12px 10px 40px}
+.dia{margin:18px 4px 8px;font-size:18px;font-weight:700}
+.dia.rojo{color:var(--rojo)}
+.card{background:#fff;border:2px solid var(--linea);border-radius:14px;margin:0 0 12px;padding:14px;cursor:pointer}
+.card.tarde{border-color:var(--rojo)}
+.card .sup{display:flex;justify-content:space-between;gap:10px;font-size:17px;color:var(--gris)}
+.card .sup b{color:var(--ink)}
+.card h2{margin:6px 0 4px;font-size:22px;line-height:1.25}
+.card .med{font-size:24px;font-weight:700;margin:4px 0}
+.card .dat{font-size:18px}
+.card .ind{margin-top:8px;padding:10px 12px;background:#fff7d6;border-radius:10px;font-size:18px;white-space:pre-wrap}
+.tope{display:inline-block;font-weight:800;color:#fff;background:var(--ink);border-radius:8px;padding:2px 10px;font-size:17px}
+.tarde .tope{background:var(--rojo)}
+.chip{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:0 8px;font-size:16px;font-weight:700;margin-left:6px}
+.urg{border-color:var(--rojo);color:var(--rojo)}
+.acc{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.acc button{flex:1 1 140px;min-height:56px;border:2px solid var(--ink);background:#fff;border-radius:12px;font-weight:700;font-size:18px;color:var(--ink)}
+.acc button.p3d{background:var(--azul);border-color:var(--azul);color:#fff}
+.gris{color:var(--gris)}
+.msg{padding:30px 14px;text-align:center;font-size:20px;color:var(--gris)}
+.msg a{color:var(--azul)}
+/* visor de planos: cada hoja como imagen a lo ancho; se acerca con los dedos */
+#planos{position:fixed;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column}
+#planos .barra{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+#planos .barra select{flex:1 1 200px;min-height:52px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font-size:18px;font-weight:600;background:#fff}
+#planos .barra button{min-height:52px;padding:0 18px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:700;font-size:18px}
+#planos .hojas{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#e9e9e9;padding:8px}
+#planos .hojas img{display:block;width:100%;height:auto;margin:0 0 10px;background:#fff;box-shadow:0 1px 3px #0003}
+#planos .zoom{width:100%;transform-origin:0 0}
+#v3d{position:fixed;inset:0;z-index:30;background:#fff}
+#v3d iframe{border:0;width:100%;height:100%;display:block}
+.oculto{display:none!important}
+button:focus-visible,select:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <h1 id="tit">Taller<small id="sub">Cargando…</small></h1>
+  <select id="area" class="oculto" aria-label="Taller"><option>Carpintería</option><option>Armado muebles</option><option>Soldadura</option><option>Barniz</option><option>Pintura</option></select>
+  <button id="recargar" type="button">Actualizar</button>
+  <button id="salir" type="button">Salir</button>
+</header>
+<main id="lista"><div class="msg">Cargando la ODT…</div></main>
+<script>
+{
+const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const fechaLarga = (s) => { const d = new Date(s + 'T12:00:00'); return `${DIA[d.getDay()]} ${d.getDate()}-${MES[d.getMonth()]}`; };
+const num = (n) => String(n).replace('.', ',');
+let yo = null, datos = null;
+
+function nombrePieza(x) {
+  const mod = x.tipo === 'Base' ? (x.modelo_base || x.modelo_cubierta) : (x.modelo_cubierta || x.modelo_base);
+  if (['Cubierta', 'Base', 'Mesa'].includes(x.tipo) && mod && mod !== 'ESPECIAL') return x.tipo + ' ' + mod.charAt(0) + mod.slice(1).toLowerCase();
+  const d = (x.descripcion || '').split(/\s·\s|:\s|,\s/)[0].trim();
+  return d || x.tipo_mueble || x.tipo || 'Pieza';
+}
+function medidas(x) {
+  if (x.medida_texto) return x.medida_texto;
+  if (!x.largo_cm) return 'Medidas por definir: ver plano';
+  if (x.forma === 'CIRC' && (!x.ancho_cm || x.ancho_cm === x.largo_cm)) return `Ø ${num(x.largo_cm)} cm${x.largo_ext_cm ? ' a ' + num(x.largo_ext_cm) + ' ext.' : ''}`;
+  return [x.largo_cm, x.ancho_cm, x.alto_cm].filter(Boolean).map(num).join(' × ') + ' cm' + (x.largo_ext_cm ? ` (extiende a ${num(x.largo_ext_cm)})` : '');
+}
+function madera(x) {
+  const m = x.tipo === 'Base' ? x.material_base : (x.material_cubierta || x.material_base);
+  return [m ? m.charAt(0) + m.slice(1).toLowerCase() : null, x.espesor_mm ? num(x.espesor_mm) + ' mm' : null].filter(Boolean).join(' · ');
+}
+const termino = (x) => [x.tono || x.color, x.nota_acabado, x.acabado && x.acabado !== yo?.area && !/^sin/i.test(x.acabado) ? 'después va a ' + x.acabado : null].filter(Boolean).join(' · ');
+
+async function cargar() {
+  $('#lista').innerHTML = '<div class="msg">Cargando la ODT…</div>';
+  const area = yo.rol === 'maestro' ? null : $('#area').value;
+  const { data, error } = await sb.rpc('taller_odt', { p_area: area });
+  if (error) { $('#lista').innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
+  datos = data; yo.area = data.area;
+  $('#tit').firstChild.textContent = 'Taller ' + data.area + ' ';
+  $('#sub').textContent = (data.nombre ? data.nombre + ' · ' : '') + data.piezas.length + ' pieza' + (data.piezas.length === 1 ? '' : 's') + ' · ' + (data.etapa === 'Fabricación' ? 'en cola y fabricando' : 'en cola y en ' + data.etapa.toLowerCase());
+  pintar();
+}
+function pintar() {
+  const hoy = datos.hoy, P = datos.piezas;
+  if (!P.length) { $('#lista').innerHTML = '<div class="msg">No hay piezas en tu ODT por ahora.</div>'; return; }
+  let html = '', ultimo = undefined;
+  P.forEach((x, i) => {
+    const dia = x.fecha_taller || null;
+    if (dia !== ultimo) { ultimo = dia; html += `<div class="dia${dia && dia < hoy ? ' rojo' : ''}">${dia ? (dia < hoy ? 'Atrasado · tope ' : dia === hoy ? 'Hoy · ' : 'Tope ') + fechaLarga(dia) : 'Sin fecha tope (al final)'}</div>`; }
+    const tarde = dia && dia < hoy, t = termino(x);
+    html += `<article class="card${tarde ? ' tarde' : ''}" data-i="${i}">
+      <div class="sup"><span><b>${esc(x.numero)}</b> · ${esc(x.cliente)}${x.urgente ? '<span class="chip urg">URGENTE</span>' : ''}</span><span>${x.etapa === 'En cola' ? 'En cola' : '<b>' + esc(x.etapa) + '</b>'}</span></div>
+      <h2>${esc(nombrePieza(x))}${(x.cantidad || 1) > 1 ? ' <span class="chip">x' + x.cantidad + '</span>' : ''}</h2>
+      ${dia ? `<span class="tope">TOPE ${esc(fechaLarga(dia))}</span>` : ''}
+      <div class="med">${esc(medidas(x))}</div>
+      <div class="dat">${esc([madera(x), x.especial_txt].filter(Boolean).join(' · '))}${t ? `<div class="gris">${esc(t)}</div>` : ''}</div>
+      ${x.indicaciones ? `<div class="ind">${esc(x.indicaciones)}</div>` : ''}
+      <div class="det oculto"></div>
+    </article>`;
+  });
+  $('#lista').innerHTML = html;
+}
+// tocar una pieza: descripción completa y botones de planos y 3D del pedido
+$('#lista').onclick = (e) => {
+  const b = e.target.closest('button[data-acc]');
+  if (b) { e.stopPropagation(); const x = datos.piezas[Number(b.dataset.i)]; if (b.dataset.acc === 'planos') verPlanos(x); else ver3d(x); return; }
+  const c = e.target.closest('.card'); if (!c) return;
+  const det = c.querySelector('.det'), x = datos.piezas[Number(c.dataset.i)];
+  if (!det.classList.contains('oculto')) { det.classList.add('oculto'); return; }
+  det.innerHTML = `${x.descripcion && x.descripcion.trim() !== nombrePieza(x) ? `<p class="gris" style="margin:10px 0 0">${esc(x.descripcion)}</p>` : ''}
+    <div class="acc">${x.planos ? `<button type="button" data-acc="planos" data-i="${c.dataset.i}">Planos y cortes (${x.planos})</button>` : '<span class="gris">Este pedido no tiene planos cargados.</span>'}
+    ${x.modelo3d ? `<button type="button" class="p3d" data-acc="3d" data-i="${c.dataset.i}">Ver 3D</button>` : ''}</div>`;
+  det.classList.remove('oculto');
+};
+
+// ---------- planos: el PDF se dibuja como imágenes (el celular no abre PDF dentro de la página) ----------
+let pdfjs = null;
+async function cargarPdfJs() {
+  if (pdfjs) return pdfjs;
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+  await new Promise((ok, mal) => { const s = document.createElement('script'); s.src = base + 'pdf.min.js'; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar el lector de PDF')); document.head.append(s); });
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+  return (pdfjs = window.pdfjsLib);
+}
+let urls = [];
+async function verPlanos(x) {
+  const { data: docs, error } = await sb.from('documento').select('nombre,tipo,storage_path,url').eq('pedido_id', x.pedido_id).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D']).order('subido_en');
+  if (error || !(docs || []).length) return alert(error ? error.message : 'Este pedido no tiene planos cargados');
+  const v = document.createElement('div'); v.id = 'planos';
+  v.innerHTML = `<div class="barra"><select aria-label="Plano">${docs.map((d, i) => `<option value="${i}">${esc(d.nombre)}</option>`).join('')}</select><button type="button" data-x>Cerrar</button></div><div class="hojas"><div class="msg">Preparando el plano…</div></div>`;
+  document.body.append(v); history.pushState({ capa: 'planos' }, '');
+  v.querySelector('[data-x]').onclick = () => history.back();
+  const sel = v.querySelector('select'), hojas = v.querySelector('.hojas');
+  let turno = 0;
+  async function mostrar(i) {
+    const mio = ++turno, d = docs[i]; hojas.innerHTML = '<div class="msg">Preparando el plano…</div>';
+    urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
+    try {
+      let blob;
+      if (d.storage_path) { const r = await sb.storage.from('documentos').download(d.storage_path); if (r.error) throw r.error; blob = r.data; }
+      else blob = await (await fetch(d.url)).blob();
+      if (mio !== turno) return;
+      if (!/pdf/i.test(blob.type) && !/\.pdf$/i.test(d.storage_path || d.url || '')) { const u = URL.createObjectURL(blob); urls.push(u); hojas.innerHTML = `<img src="${u}" alt="${esc(d.nombre)}">`; return; }
+      const lib = await cargarPdfJs(), pdf = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;
+      hojas.innerHTML = '';
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const pag = await pdf.getPage(n), v0 = pag.getViewport({ scale: 1 }), vp = pag.getViewport({ scale: 2200 / Math.max(v0.width, v0.height) });
+        const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await pag.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); c.width = c.height = 0;
+        if (mio !== turno) return;
+        const u = URL.createObjectURL(b); urls.push(u);
+        hojas.insertAdjacentHTML('beforeend', `<img src="${u}" alt="Hoja ${n}">`);
+      }
+    } catch (e) { if (mio === turno) hojas.innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; }
+  }
+  sel.onchange = () => mostrar(Number(sel.value));
+  mostrar(0);
+}
+// ---------- 3D: el mismo visor de la app ----------
+function ver3d(x) {
+  const v = document.createElement('div'); v.id = 'v3d';
+  v.innerHTML = `<iframe src="visor3d.html?p=${Number(x.pedido_id)}&v=${Date.now()}#t=${encodeURIComponent(x.numero + ' · ' + x.cliente)}" title="Vista 3D" allow="fullscreen"></iframe>`;
+  document.body.append(v); history.pushState({ capa: 'v3d' }, '');
+}
+window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data && ev.data.visor3d === 'cerrar') history.back(); });
+// el botón atrás de Android cierra el plano o el 3D en vez de salir de la app
+window.addEventListener('popstate', () => { for (const id of ['v3d', 'planos']) { const el = document.getElementById(id); if (el) { el.remove(); if (id === 'planos') { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; } } } });
+
+$('#recargar').onclick = () => cargar();
+$('#salir').onclick = async () => { await sb.auth.signOut(); location.href = './'; };
+$('#area').onchange = () => cargar();
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.replace('./'); return; }   // entra por la app de siempre; el maestro vuelve aquí solo
+  const r = await sb.rpc('mi_perfil', {}); yo = r.data;
+  if (!yo || yo.requiere_2fa) { location.replace('./'); return; }
+  if (yo.rol !== 'maestro') { const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Carpintería'; }
+  await cargar();
+})().catch((e) => { $('#lista').innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; });
+}
+</script>
+</body>
+</html>

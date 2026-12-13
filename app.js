@@ -370,6 +370,7 @@ async function iniciar() {
   // Tanda 36 (seguridad): si el usuario activó la verificación en dos pasos, la base no entrega nada hasta que la sesión sea aal2.
   if (yo && yo.requiere_2fa) return pantallaCodigo2FA();
   if (!yo) { app.innerHTML = `<div class="login"><h1>Sin perfil</h1><p>Tu usuario entró, pero no tiene un rol asignado. Pídele a Harold que te active.</p><button class="btn" id="salir">Salir</button></div>`; $('#salir').onclick = salir; return; }
+  if (yo.rol === 'maestro') { location.replace('taller.html'); return; }   // vista Taller (0125, 13-dic-2026): el maestro solo ve la ODT de su taller
   document.body.classList.toggle('tablet', yo.rol === 'operacion');
   // Harold 12-oct (tanda 20): la app se usa en horizontal, también en el celular. Android lo respeta al instalarla; iPhone no deja bloquearla (queda el aviso de girar).
   try { if (matchMedia('(display-mode: standalone)').matches && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* navegador sin soporte */ }
