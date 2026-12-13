@@ -212,15 +212,31 @@ const aMedidaTxt = x => x && x.tipo_mueble && (x.modelo_cubierta || x.modelo_bas
    documento aparte (0099), no cuenta en planos ni sale en la ODT; en la Lista es un enlace junto a las alertas del cliente */
 const planoInstHtml = p => p && p.planos_inst ? `<a class="chip inst plano-ok" data-abrir-plano="${p.id}" data-plano-tipo="Plano de instalación" title="Abrir el plano de instalación">P INST${p.planos_inst > 1 ? ' (' + p.planos_inst + ')' : ''}</a>` : '';
 const planoLinkHtml = p => p && p.planos ? `<a class="plano-ok" data-abrir-plano="${p.id}" title="Abrir el plano para imprimirlo">${p.planos > 1 ? 'PLANOS' : 'PLANO'} OK${p.planos > 1 ? ' (' + p.planos + ')' : ''}</a>` : '';
+/* Visor 3D del taller (Harold 13-dic-2026: "que tengan la vista, que puedan explotarla, revisar los módulos por separado… abrir puertas"):
+   si el pedido tiene documentos «Modelo 3D» (migración 0123, se suben con scripts/subir_modelo_3d.js) sale VER 3D junto al plano en la ODT y la
+   ficha; abre app/visor3d.html dentro de la app. cache.con3d = pedidos con modelo 3D (se lee junto con los pedidos). */
+const ver3dHtml = p => p && cache.con3d && cache.con3d.has(p.id) ? `<a class="plano-ok no-imprimir" data-abrir-3d="${p.id}" title="Ver el mueble en 3D: explotar, módulos por separado, abrir puertas">VER 3D</a>` : '';
+async function cargar3d() { const { data } = await sb.from('documento').select('pedido_id').eq('tipo', 'Modelo 3D'); cache.con3d = new Set((data || []).map(d => d.pedido_id)); }
+function abrirVisor3d(pedidoId) {
+  let v = document.getElementById('visor-3d'); if (v) v.remove();
+  const ver = ((document.querySelector('script[src*="app.js"]') || {}).src || '').split('?v=')[1] || Date.now();
+  v = document.createElement('div'); v.id = 'visor-3d';
+  v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff';
+  const p = (cache.pedidos || []).find(x => x.id === Number(pedidoId)), t = p ? `#t=${encodeURIComponent(p.numero + ' · ' + p.cliente)}` : '';
+  v.innerHTML = `<iframe src="visor3d.html?p=${Number(pedidoId)}&v=${encodeURIComponent(ver)}${t}" title="Vista 3D" style="border:0;width:100%;height:100%;display:block" allow="fullscreen"></iframe>`;
+  document.body.appendChild(v);
+}
+window.addEventListener('message', ev => { if (ev.origin === location.origin && ev.data && ev.data.visor3d === 'cerrar') { const v = document.getElementById('visor-3d'); if (v) v.remove(); } });
+document.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('[data-abrir-3d]'); if (!a) return; ev.preventDefault(); ev.stopPropagation(); abrirVisor3d(a.dataset.abrir3d); }, true);
 function detalleAMedidaHtml(x, p) {
   // Harold 20-oct: la pieza de un proyecto (ej. P26-018 Ulriksen, sin tipo de mueble) también muestra el enlace al plano si el pedido lo tiene
-  if (!aMedidaTxt(x)) return [planoLinkHtml(p), planoBaseHtml(x, p)].filter(Boolean).join(' · ');
+  if (!aMedidaTxt(x)) return [planoLinkHtml(p), planoBaseHtml(x, p), ver3dHtml(p)].filter(Boolean).join(' · ');
   let d = (x.descripcion || '').replace(/\d+([.,]\d+)?\s*[xX×]\s*\d+([.,]\d+)?(\s*[xX×]\s*\d+([.,]\d+)?)?\s*(cm)?/g, '').replace(/^[\s·,]+|[\s·,]+$/g, '').trim();
   d = d.replace(/^(base|cubierta)\s+(de\s+)?/i, '');  // "Cubierta mesa de centro a medida" no repite el nombre
   if (d) d = d.charAt(0).toUpperCase() + d.slice(1);
   if (d && aMedidaTxt(x).toLowerCase().includes(d.toLowerCase())) d = '';
   const plano = p && p.planos ? planoLinkHtml(p) : '<span class="falta-dato">¿plano?</span>';
-  return [d ? esc(d) : '', plano].filter(Boolean).join(' · ');
+  return [d ? esc(d) : '', plano, ver3dHtml(p)].filter(Boolean).join(' · ');
 }
 function acabadoHtml(x) {
   if (!x.area) return '';
@@ -548,7 +564,7 @@ async function traerPedidos() {
   else if (cache.filtro === 'entregados') q = q.eq('estado', 'ENTREGADO').order('entregado_en', { ascending: false }).limit(200);
   else if (cache.filtro === 'todos') q = q.order('fecha_compra', { ascending: false }).limit(500);
   else q = q.eq('estado', cache.filtro).order('prioridad').order('fecha_comprometida');
-  const [{ data, error }] = await Promise.all([q, cargarModelos(), cargarMovimientos()]); if (error) throw error;
+  const [{ data, error }] = await Promise.all([q, cargarModelos(), cargarMovimientos(), cargar3d()]); if (error) throw error;
   if (cache.filtro === 'pendientes') {
     // Manda la fecha de entrega (Harold 12-oct); los pedidos del MISMO CLIENTE van juntos, en el lugar del más próximo (Harold 12-oct, Liliana).
     const clave = p => String(p.fecha_comprometida || p.fecha_estimada || '9');
@@ -1274,6 +1290,7 @@ async function vFicha(id) {
     esOp ? Promise.resolve({ data: null }) : sb.from('pedido').select('comision_pct, comision_monto, comision_nota, comision_pagada_en, beneficiario:cliente!pedido_comision_beneficiario_fk(nombre)').eq('id', id).maybeSingle(),
   ]);
   const com = comRow && comRow.comision_monto != null ? comRow : null;
+  cache.con3d = cache.con3d || new Set(); if ((docs || []).some(d => d.tipo === 'Modelo 3D')) cache.con3d.add(p.id); else cache.con3d.delete(p.id);
   p.movimientos = movs || [];
   const r = rasgos(p); const aMedida = A_MEDIDA.includes(p.tipo_pedido);
   const piezas = (p.piezas || []);
@@ -1335,8 +1352,8 @@ async function vFicha(id) {
         ${p.estado === 'POR FABRICAR' ? `<div class="fila-dato"><span>Lugar en la ODT</span><span>${esc(Object.entries(lugaresOdt(cache.pedidos || [p])).filter(([id]) => (p.piezas || []).some(x => x.id === Number(id))).map(([, l]) => ODT_CORTO[l.area] + ' #' + l.n).join(' / ') || '-')}</span></div>` : ''}
         ${esOp && p.saldo_por_cobrar > 0 ? `<div style="padding:10px;border-radius:8px;background:var(--ambar);color:var(--ambar-txt);font-weight:700">Cobrar ${pesos(p.saldo_por_cobrar)} al entregar</div>` : ''}
       </section>
-      <section class="seccion"><div class="cab"><h2>${esOp ? 'Planos y fotos' : 'Documentos'}</h2>${esOp ? '' : `<button class="btn chico" id="b-subir">Subir</button>`}</div>
-        <div class="docs">${docs.map(d => `<div class="doc"><span>${esc(d.nombre)}<div class="tipo">${esc(d.tipo)} · ${esc(d.subido_por)} · ${fecha(d.subido_en)}</div></span><span>${d.storage_path ? `<button class="btn chico" data-ver="${esc(d.storage_path)}">Ver / imprimir</button>` : d.url ? `<a class="btn chico" href="${esc(d.url)}" target="_blank">Abrir</a>` : ''}</span></div>`).join('') || '<span style="color:var(--gris-3);font-size:13px">Sin archivos</span>'}</div>
+      <section class="seccion"><div class="cab"><h2>${esOp ? 'Planos y fotos' : 'Documentos'}</h2><span style="display:flex;gap:6px">${docs.some(d => d.tipo === 'Modelo 3D') ? `<button class="btn chico primario" data-abrir-3d="${p.id}">Ver 3D</button>` : ''}${esOp ? '' : `<button class="btn chico" id="b-subir">Subir</button>`}</span></div>
+        <div class="docs">${docs.map(d => `<div class="doc"><span>${esc(d.nombre)}<div class="tipo">${esc(d.tipo)} · ${esc(d.subido_por)} · ${fecha(d.subido_en)}</div></span><span>${d.tipo === 'Modelo 3D' ? `<button class="btn chico" data-abrir-3d="${p.id}">Ver 3D</button>` : d.storage_path ? `<button class="btn chico" data-ver="${esc(d.storage_path)}">Ver / imprimir</button>` : d.url ? `<a class="btn chico" href="${esc(d.url)}" target="_blank">Abrir</a>` : ''}</span></div>`).join('') || '<span style="color:var(--gris-3);font-size:13px">Sin archivos</span>'}</div>
       </section>
       <section class="seccion"><h2>Observación</h2>${esOp ? `<div>${esc(p.observacion || '-')}</div>` : `<textarea id="t-obs">${esc(p.observacion || '')}</textarea><button class="btn chico" id="b-obs">Guardar</button>`}</section>
     </aside></div></div>`;
@@ -1446,7 +1463,7 @@ async function formAbono(p, despues) {
 }
 function formSubir(p, despues) {
   modal(`<h2>Subir documento · ${esc(p.numero)}</h2><form id="f"><div class="campos">
-    <label class="campo">Tipo <select name="tipo"><option>Plano</option><option>Plano de instalación</option><option>Dibujo 3D</option><option>Cotización</option><option>Factura/Boleta</option><option>Comprobante</option><option>Foto de entrega</option><option>Otro</option></select></label>
+    <label class="campo">Tipo <select name="tipo"><option>Plano</option><option>Plano de instalación</option><option>Dibujo 3D</option><option>Modelo 3D</option><option>Cotización</option><option>Factura/Boleta</option><option>Comprobante</option><option>Foto de entrega</option><option>Otro</option></select></label>
     <label class="campo">Archivo (hasta 25 MB) <input name="archivo" type="file"></label>
     <label class="campo">o enlace (Drive) <input name="url" type="url" placeholder="https://drive.google.com/..."></label>
     <label class="campo">Nombre <input name="nombre" placeholder="se toma del archivo si va vacío"></label></div>
@@ -1932,7 +1949,7 @@ function formVisitaVenta(dia, despues) {
 }
 async function cargarOperacion() {
   return traerDatos('op', async () => {
-    const [{ data, error }] = await Promise.all([sb.from('v_pedido_operacion').select('*').order('fecha_entrega', { ascending: true, nullsFirst: false }), cargarModelos(), cargarMovimientos()]); if (error) throw error;
+    const [{ data, error }] = await Promise.all([sb.from('v_pedido_operacion').select('*').order('fecha_entrega', { ascending: true, nullsFirst: false }), cargarModelos(), cargarMovimientos(), cargar3d()]); if (error) throw error;
     return { pedidos: data, movs: cache.movs };
   });
 }
