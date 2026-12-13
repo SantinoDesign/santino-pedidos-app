@@ -222,7 +222,7 @@ function abrirVisor3d(pedidoId) {
   const ver = ((document.querySelector('script[src*="app.js"]') || {}).src || '').split('?v=')[1] || Date.now();
   v = document.createElement('div'); v.id = 'visor-3d';
   v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff';
-  const p = (cache.pedidos || []).find(x => x.id === Number(pedidoId)), t = p ? `#t=${encodeURIComponent(p.numero + ' · ' + p.cliente)}` : '';
+  const p = (cache.pedidos || []).find(x => x.id === Number(pedidoId)), t = p ? `#t=${encodeURIComponent(p.numero + ' · ' + (p.cliente_final || p.cliente))}` : '';
   v.innerHTML = `<iframe src="visor3d.html?p=${Number(pedidoId)}&v=${encodeURIComponent(ver)}${t}" title="Vista 3D" style="border:0;width:100%;height:100%;display:block" allow="fullscreen"></iframe>`;
   document.body.appendChild(v);
 }

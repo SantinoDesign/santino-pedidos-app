@@ -104,7 +104,7 @@ async function cargarDatos() {
   if (!ses || !ses.session) throw new Error('SESION');
   const [{ data: docs, error }, ped] = await Promise.all([
     sb.from('documento').select('nombre,storage_path,url,subido_en').eq('pedido_id', pid).eq('tipo', 'Modelo 3D').order('subido_en'),
-    sb.from('v_pedido_operacion').select('numero,cliente').eq('id', pid).maybeSingle(),
+    sb.from('v_pedido_operacion').select('numero,cliente,cliente_final').eq('id', pid).maybeSingle(),
   ]);
   if (error) throw error;
   if (!(docs || []).length) throw new Error('Este pedido no tiene modelo 3D cargado');
@@ -115,10 +115,10 @@ async function cargarDatos() {
     return { nombre: d.nombre, datos: JSON.parse(txt) };
   }));
   let p = ped && ped.data;
-  if (!p) { const r = await sb.from('v_pedido').select('numero,cliente').eq('id', pid).maybeSingle(); p = r.data; }
+  if (!p) { const r = await sb.from('v_pedido').select('numero,cliente,cliente_final').eq('id', pid).maybeSingle(); p = r.data; }
   // la vista de operación no trae los pedidos en DIBUJO 3D: la app manda número y cliente en el # (no viaja al servidor)
   const t = new URLSearchParams(location.hash.slice(1)).get('t');
-  return { titulo: p ? `${p.numero} · ${p.cliente}` : t || '', docs: leidos };
+  return { titulo: p ? `${p.numero} · ${p.cliente_final || p.cliente}` : t || '', docs: leidos };
 }
 
 // ---------- escena ----------
