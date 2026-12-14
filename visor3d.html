@@ -159,7 +159,7 @@ async function cargarDatos() {
   // el pedido viene en ?p=; si algún navegador lo pierde (Harold, 14-dic-2026: «falta el pedido» desde su app), se busca en #p= y en la página que abrió el visor
   let pid = Number(qs.get('p') || new URLSearchParams(location.hash.slice(1)).get('p'));
   if (!pid && enMarco) { try { pid = Number(parent.__pedido3d) || 0; } catch (e) { /* otra página */ } }
-  if (!pid) throw new Error('Falta el pedido (visor3d.html?p=<id>)');
+  if (!pid) throw new Error('Falta el pedido (visor3d.html?p=<id>). Llegó: ' + location.href.split('/').pop());
   const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
   const { data: ses } = await sb.auth.getSession();
   if (!ses || !ses.session) throw new Error('SESION');

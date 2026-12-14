@@ -199,7 +199,7 @@ const AREAS_TALLER = ['Carpintería', 'Soldadura', 'Armado muebles', 'Vidrio/com
 const TXT_TIPO_PIEZA = { Mesa: 'Mesa (se divide en cubierta + base)', Mueble: 'Mueble o pieza única (un solo cuerpo)' };
 const TIPOS_LINEA = ['Mesa', 'Base', 'Cubierta', 'Silla', 'Banca', 'Mueble', 'Servicio', 'Repuesto', 'Embalaje', 'Barniz'];
 /* Tipo de mueble de la pieza (Harold 20-oct, Pablo Vergara W3148): con modelo ESPECIAL se muestra "<tipo> a medida", nunca "ESPECIAL" ni "solo bases" */
-const TIPOS_MUEBLE = ['Mesa de comedor', 'Mesa de centro', 'Mesa lateral', 'Mesa de bar', 'Mesa de terraza', 'Escritorio', 'Consola', 'Velador', 'Banca', 'Pedestal', 'Rack TV', 'Closet', 'Cocina', 'Mueble de baño', 'Repisa', 'Otro mueble'];
+const TIPOS_MUEBLE = ['Mesa de comedor', 'Mesa de centro', 'Mesa lateral', 'Mesa de bar', 'Mesa de terraza', 'Escritorio', 'Consola', 'Velador', 'Banca', 'Pedestal', 'Rack TV', 'Closet', 'Cocina', 'Mueble de baño', 'Repisa', 'Mueble de muro', 'Buffet', 'Mueble hi-fi', 'Puerta', 'Otro mueble'];   // Harold 14-dic-2026: decir el tipo real, no «Otro mueble»
 /* Madera y espesor en Editar pieza (Harold 20-oct): espesores sacados de los usados en los pedidos reales, por grupo de material; "Otro…" para un valor distinto */
 const GRUPOS_MATERIAL = [['Madera', ['LENGA', 'PINO', 'ROB.US', 'ROB.HUALLE', 'ENCINA', 'HAYA', 'CARVALLO', 'PINO OREGON', 'KIRI']], ['Tablero', ['ENCHAPADO', 'MDF', 'MELAMINA']], ['Vidrio y piedra', ['V.T', 'V.C', 'TRAVERTINO', 'CUARZO', 'NEOLITH']], ['Otro', ['METAL', 'RATAN']]];
 const ESPESORES = { Madera: [18, 20, 22, 27, 32, 34, 35, 40, 50], Tablero: [15, 18], Vidrio: [12, 15, 19], Piedra: [20, 30, 40] };
@@ -224,6 +224,7 @@ function abrirVisor3d(pedidoId) {
   v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff';
   window.__pedido3d = Number(pedidoId);   // respaldo si el navegador pierde el ?p= (14-dic-2026)
   const p = (cache.pedidos || []).find(x => x.id === Number(pedidoId)), t = `#p=${Number(pedidoId)}` + (p ? `&t=${encodeURIComponent(p.numero + ' · ' + (p.cliente_final || p.cliente))}` : '');
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { location.href = `visor3d.html?p=${Number(pedidoId)}&v=${encodeURIComponent(ver)}${t}`; return; }   // iPhone: el visor dentro de un marco no recibía el pedido (Harold, 14-dic-2026); se abre como página y «Cerrar» vuelve atrás
   v.innerHTML = `<iframe src="visor3d.html?p=${Number(pedidoId)}&v=${encodeURIComponent(ver)}${t}" title="Vista 3D" style="border:0;width:100%;height:100%;display:block" allow="fullscreen"></iframe>`;
   document.body.appendChild(v);
 }

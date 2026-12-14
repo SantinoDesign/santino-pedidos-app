@@ -103,7 +103,10 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   #planos .hojas img{box-shadow:none;margin:0;max-height:190mm;width:auto;max-width:100%;page-break-after:always;break-after:page;filter:grayscale(1) contrast(1.4)}
 }
 body.cab-oculta header{transform:translateY(-105%)}
-body.sub #sub{display:none}   /* dentro de una pantalla, el encabezado va en una línea */
+body.sub #sub{display:none}
+header h1{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.sub header h1{font-size:19px;white-space:nowrap}
+body.sub header button{min-height:42px;padding:0 10px;font-size:15px}   /* dentro de una pantalla, el encabezado va en una línea */
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
@@ -145,6 +148,13 @@ function nombrePieza(x) {
   if (['Cubierta', 'Base', 'Mesa'].includes(x.tipo) && mod && mod !== 'ESPECIAL') return x.tipo + ' ' + mod.charAt(0) + mod.slice(1).toLowerCase();
   const d = (x.descripcion || '').split(/\s·\s|:\s|,\s/)[0].trim();
   return d || x.tipo_mueble || x.tipo || 'Pieza';
+}
+/* Nombre corto del mueble en la vista por proyecto (Harold, 14-dic-2026: «textos enormes… la especificación va en los planos,
+   no acá»): sin paréntesis ni medidas pegadas, cortado en una frase corta. */
+function nombreCorto(x) {
+  let t = nombrePieza(x).replace(/\s*\(.*$/, '').replace(/\s+\d[\d.,]*\s*[x×].*$/i, '').trim();
+  if (t.length > 42) { t = t.slice(0, 42); t = t.slice(0, t.lastIndexOf(' ')) + '…'; }
+  return t;
 }
 function medidas(x) {
   if (x.medida_texto) return x.medida_texto;
@@ -188,7 +198,7 @@ function proyectos() {
 let proyActual = null, vistaAntes = 'inicio';
 function tarjetaProy(g) {
   const tarde = g.tope && g.tope < T.hoy, n = g.items.length;
-  const nombres = g.items.map(({ x }) => nombrePieza(x) + ((x.cantidad || 1) > 1 ? ' x' + x.cantidad : ''));
+  const nombres = g.items.map(({ x }) => nombreCorto(x) + ((x.cantidad || 1) > 1 ? ' x' + x.cantidad : ''));
   return `<article class="card toca${tarde ? ' tarde' : ''}" data-proy="${g.pid}">
       <div class="sup"><span><b>${esc(g.numero)}</b>${g.urgente ? '<span class="chip urg">URGENTE</span>' : ''}</span><span>${n} mueble${n === 1 ? '' : 's'}</span></div>
       <h2>${esc(g.cliente)}</h2>
@@ -249,7 +259,7 @@ function tarjeta(x, i, abierta = false, dentro = false) {
   const hoy = T.hoy, dia = x.fecha_taller, tarde = dia && dia < hoy, t = termino(x);
   return `<article class="card${dentro ? '' : ' toca'}${tarde ? ' tarde' : ''}" data-i="${i}">
       <div class="sup"><span>${dentro ? '' : `<b>${esc(x.numero)}</b> · ${esc(x.cliente)}`}${x.urgente ? '<span class="chip urg">URGENTE</span>' : ''}</span><span>${x.etapa === 'En cola' ? 'En cola' : '<b>' + esc(x.etapa) + '</b>'}</span></div>
-      <h2>${esc(nombrePieza(x))}${(x.cantidad || 1) > 1 ? ' <span class="chip">x' + x.cantidad + '</span>' : ''}</h2>
+      <h2>${esc(dentro ? nombreCorto(x) : nombrePieza(x))}${(x.cantidad || 1) > 1 ? ' <span class="chip">x' + x.cantidad + '</span>' : ''}</h2>
       ${dia ? `<span class="tope">TOPE ${esc(fechaLarga(dia))}</span>` : ''}
       <div class="med">${esc(medidas(x))}</div>
       <div class="dat">${esc([madera(x), x.especial_txt].filter(Boolean).join(' · '))}${t ? `<div class="gris">${esc(t)}</div>` : ''}</div>
@@ -262,7 +272,7 @@ function detalle(x, i, dentro = false) {
   const empezar = x.inicio_en ? '' : x.espera_diseno ? '<p class="gris" style="margin:10px 0 0">Esperando que Harold apruebe el diseño: todavía no se empieza.</p>'
     : `<button type="button" class="ya" data-acc="empece" data-i="${i}">Empecé</button>`;
   const d = (x.descripcion || '').trim(), n = nombrePieza(x), resto = d.startsWith(n) ? d.slice(n.length).replace(/^[\s,·:]+/, '') : d;
-  return `${resto ? `<p class="gris" style="margin:10px 0 0">${esc(resto)}</p>` : ''}
+  return `${resto && !dentro ? `<p class="gris" style="margin:10px 0 0">${esc(resto)}</p>` : ''}${dentro ? '<p class="gris" style="margin:8px 0 0;font-size:16px">El detalle está en los planos y en el 3D.</p>' : ''}
     <div class="acc">${empezar}
     ${dentro ? '' : x.planos ? `<button type="button" data-acc="planos" data-i="${i}">Planos (${x.planos})</button>` : '<span class="gris">Sin planos cargados</span>'}
     ${dentro ? '' : x.modelo3d ? `<button type="button" class="p" data-acc="3d" data-i="${i}">Ver 3D</button>` : ''}
@@ -448,6 +458,7 @@ async function verPlanos(x) {
 function ver3d(x, docNombre) {
   registrar('vio 3D' + (docNombre ? ' · ' + docNombre.replace(/ · modelo 3D$/i, '') : ''), x.pedido_id, x.id);
   window.__pedido3d = Number(x.pedido_id);
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { location.href = `visor3d.html?p=${Number(x.pedido_id)}${docNombre ? '&mn=' + encodeURIComponent(docNombre) : ''}&v=${Date.now()}#p=${Number(x.pedido_id)}&t=${encodeURIComponent(x.numero + ' · ' + x.cliente)}`; return; }   // iPhone: como página, no en un marco (14-dic-2026)
   const v = document.createElement('div'); v.id = 'v3d';
   v.innerHTML = `<iframe src="visor3d.html?p=${Number(x.pedido_id)}${docNombre ? '&mn=' + encodeURIComponent(docNombre) : ''}&v=${Date.now()}#p=${Number(x.pedido_id)}&t=${encodeURIComponent(x.numero + ' · ' + x.cliente)}" title="Vista 3D" allow="fullscreen"></iframe>`;
   document.body.append(v); history.pushState({ capa: 'v3d' }, '');
