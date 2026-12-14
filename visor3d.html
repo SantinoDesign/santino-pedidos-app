@@ -29,12 +29,12 @@ button{font:inherit}
 #cerrar{flex:none;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:600;cursor:pointer}
 #view{grid-area:view;position:relative;background:#fff;touch-action:none}
 #view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#info{position:absolute;left:12px;top:12px;max-width:min(520px,calc(100% - 24px));background:#fff;border:2px solid var(--ink);border-radius:12px;padding:12px 14px;display:none;z-index:2}
-#info b{display:block;font-size:19px;line-height:1.25}
-#info .med{font-size:28px;font-weight:700;margin-top:4px;white-space:nowrap}
-#info small{display:block;color:var(--gris);font-size:16px}
-#info .acc{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-#info .acc button{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:600;font-size:16px;color:var(--ink);cursor:pointer}
+#info{position:absolute;left:8px;top:8px;max-width:min(330px,calc(100% - 16px));background:rgba(255,255,255,.96);border:1px solid #9a9a9a;border-radius:10px;padding:7px 10px;display:none;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#info b{display:block;font-size:15px;line-height:1.2}
+#info .med{font-size:19px;font-weight:700;margin-top:1px;white-space:nowrap}
+#info small{display:block;color:var(--gris);font-size:13px;line-height:1.25}
+#info .acc{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+#info .acc button{min-height:36px;padding:0 10px;border:1px solid var(--ink);background:#fff;border-radius:8px;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
 #info .acc button.x{border-color:var(--linea);font-weight:400}
 #hint{position:absolute;right:12px;top:12px;font-size:16px;color:var(--gris);text-align:right;pointer-events:none}
 #ctl{grid-area:ctl;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 12px;border-top:2px solid var(--ink)}
@@ -67,18 +67,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 #espacio{position:absolute;left:8px;bottom:8px;max-height:min(55%,calc(100% - 16px))!important;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:4px 10px;z-index:2;max-height:calc(100% - 24px);max-width:min(380px,calc(100% - 24px));overflow:auto;font-size:16px}
 #espacio summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
 #espacio details[open] summary{margin-bottom:4px}
-#espacio div{margin:5px 0;line-height:1.3}
+#espacio{font-size:14px!important;max-height:min(42%,calc(100% - 16px))!important;border-width:1px!important}
+#espacio div{margin:4px 0;line-height:1.25}
 #espacio i{font-style:normal;display:inline-block;min-width:24px;text-align:center;color:#fff;border-radius:5px;margin-right:6px;font-weight:700}
-#espacio small{color:var(--gris);font-size:15px}
+#espacio small{color:var(--gris);font-size:13px}
 #botones{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;flex:1 1 auto}
-@media (max-width:700px){
+@media (max-width:900px){
   #ctl{gap:6px;padding:6px 8px}
   #botones{flex-wrap:nowrap;overflow-x:auto;gap:6px;width:100%;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}
   #botones::-webkit-scrollbar{display:none}
   #botones .g{flex-wrap:nowrap!important;flex:none;gap:6px}
   #botones button{flex:none;white-space:nowrap}
   #botones .zoom{display:none}
-  #info .med{font-size:22px}
   #mods,#muebles{display:none}
   .sel{display:block}
   #selMuebles.vacio{display:none}
@@ -356,6 +356,37 @@ function armarMueble(doc, bisagras) {
   }
   const SALE = 380;
 
+  // Bisagras: cazoleta de 35 mm en la cara de atrás de la puerta, a 22 del canto de la bisagra y a 100 de cada punta;
+  // 3 si la puerta pasa de 900 en el sentido del eje (R-428). Correderas: telescópicas al costado de la caja (R-227),
+  // salvo que el JSON diga "corredera": "oculta" o la pieza lo diga; largo estándar que cabe en la caja.
+  const herr = { bisagras: 0, correderas: 0, tipo: /oculta/i.test(D.corredera || '') || P.some((p) => /corredera oculta/i.test(p.pieza)) ? 'oculta' : 'telescopica' };
+  for (const o of puertas) {
+    const b = o.p.b, hx = (b[3] - b[0]) / 2, hy = (b[5] - b[2]) / 2, hz = (b[4] - b[1]) / 2;
+    const fino = Math.min(hx, hy, hz); if (fino !== hz) continue;   // solo puertas frontales (delgadas de frente)
+    const ej = o.puerta.eje, vertical = Math.abs(ej.y) > Math.abs(ej.x);
+    const pv = o.puerta.pivote.clone().sub(o.casa), lado = vertical ? Math.sign(pv.x || 1) : Math.sign(pv.y || -1);
+    const largo = vertical ? hy * 2 : hx * 2, n = largo > 900 ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const t = n === 2 ? (i ? 1 : -1) * (largo / 2 - 100) : [-(largo / 2 - 100), 0, largo / 2 - 100][i];
+      const c = new THREE.Mesh(geoCazoleta, mHerraje); c.add(new THREE.LineSegments(new THREE.EdgesGeometry(geoCazoleta, 25), lHerraje));
+      if (vertical) c.position.set(lado * (hx - 22), t, -hz - 1.5); else c.position.set(t, lado * (hy - 22), -hz - 1.5);
+      o.malla.add(c); herr.bisagras++;
+    }
+  }
+  const CORR = [550, 500, 450, 400, 350, 300, 250];
+  for (const [kc, g] of cajones) {
+    for (const o of g) {
+      const m = o.p.pieza.match(/lateral (izquierdo|derecho)/i); if (!m) continue;
+      const b = o.p.b, prof = b[4] - b[1], L = CORR.find((x) => x <= prof - 5) || Math.max(200, prof - 10);
+      const hx = (b[3] - b[0]) / 2, hy = (b[5] - b[2]) / 2, hz = (b[4] - b[1]) / 2;
+      let geo, pos;
+      if (herr.tipo === 'oculta') { geo = new THREE.BoxGeometry(12, 10, L); pos = new THREE.Vector3(0, -hy - 5, hz - L / 2); }
+      else { geo = new THREE.BoxGeometry(12.7, 45, L); pos = new THREE.Vector3((/izq/i.test(m[1]) ? -1 : 1) * (hx + 6.35), 0, hz - L / 2); }
+      const r = new THREE.Mesh(geo, mHerraje); r.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), lHerraje));
+      r.position.copy(pos); r.userData.corredera = L; o.malla.add(r); herr.correderas++;
+    }
+  }
+
   // separación de cada pieza dentro de su módulo (del prototipo): se aleja del centro; pegadas cara a cara se separan juntas
   const caja = (lista) => { const bx = new THREE.Box3(); for (const o of lista) { const p = o.p.b; bx.expandByPoint(mundo(p[0], p[1], p[2])); bx.expandByPoint(mundo(p[3], p[4], p[5])); } return bx; };
   function salto(punto, centro, medio, E) {
@@ -405,8 +436,12 @@ function armarMueble(doc, bisagras) {
   }
   for (const m of modulos) for (const o of m.piezas) o.offMod.copy(m.off);
   const esp = armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo);
-  return { esp, mundo, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
+  return { herr, esp, mundo, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
 }
+
+const geoCazoleta = new THREE.CylinderGeometry(17.5, 17.5, 3, 24).rotateX(Math.PI / 2);
+const mHerraje = new THREE.MeshLambertMaterial({ color: 0xa9afb5, emissive: 0x30353a, emissiveIntensity: 0.2 });
+const lHerraje = new THREE.LineBasicMaterial({ color: 0x4d5257 });
 
 // ---------- espacio: el nicho o los muros, los puntos (enchufes, agua, gas) y las medidas (Harold, 13-dic-2026) ----------
 // En el JSON: "espacio": { nombre, origen:{x,z}, hueco:[6], muros:[{nombre,b|poly}], puntos:[{tipo,nombre,p:[x,y,z],estimado}], cotas:[{de,a,texto}], notas:[] }
@@ -436,7 +471,9 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
     malla.position.copy(pt([(m.b[0] + m.b[3]) / 2, (m.b[1] + m.b[4]) / 2, (m.b[2] + m.b[5]) / 2]));
     pt(m.b.slice(0, 3)); pt(m.b.slice(3)); g.add(malla);
   }
+  const zSuelo = typeof ES.origen?.z === 'number' ? ES.origen.z : 0;
   function cota(a, b, texto, sep) {
+    if (Math.abs(a[2] - zSuelo) < 15 && Math.abs(b[2] - zSuelo) < 15) { a = [a[0], a[1], a[2] - 180]; b = [b[0], b[1], b[2] - 180]; }   // las del suelo, bajo el suelo
     const A = pt(a), B = pt(b), dir = B.clone().sub(A), largo = dir.length(); if (largo < 1) return;
     dir.normalize();
     const n = Math.abs(dir.y) > 0.7 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
@@ -559,7 +596,8 @@ function pintarLeyenda() {
   $('#leyenda').innerHTML = '<b>Materiales</b>' + vistos.map((m) => {
     const t = TIPO_TEX[m], c = '#' + (M.matDe({ mat: m }).color.getHexString());
     return `<div><i style="background-color:${c};${t ? `background-image:url(${textura(t).userData.url})` : ''}"></i>${escH(M.NOMBRE[m] || m)}${/^tablero/.test(m) && M.tablero ? ' · ' + escH(M.tablero) : ''}</div>`;
-  }).join('');
+  }).join('') + (M.herr.bisagras ? `<div><i style="background:#a9afb5"></i>Bisagras (cazoleta 35 mm): ${M.herr.bisagras}</div>` : '')
+    + (M.herr.correderas ? `<div><i style="background:#a9afb5"></i>Correderas ${M.herr.tipo === 'oculta' ? 'ocultas' : 'telescópicas al costado'}: ${M.herr.correderas / 2} pares</div>` : '');
 }
 $('#mats').onclick = () => { const l = $('#leyenda'), ver = l.classList.toggle('oculto') === false; $('#mats').setAttribute('aria-pressed', ver); if (ver && verEsp) { verEsp = false; colocar(); } };
 
@@ -602,9 +640,9 @@ function correrVista() {
 function pintarEspacio() {
   if (!M) return;
   const ver = espVisible();
-  M.esp.g.visible = ver; M.esp.gc.visible = verMed; for (const e of M.esp.etiquetas) e.visible = ver && (!e.userData.cota || verMed);
+  M.esp.g.visible = ver; M.esp.gc.visible = verMed; for (const e of M.esp.etiquetas) e.visible = ver && verMed;
   const p = $('#espacio'); p.classList.toggle('oculto', !ver);
-  if (ver && !p.innerHTML) { p.innerHTML = M.esp.html; p.querySelector('details')?.addEventListener('toggle', correrVista); }
+  if (ver && !p.innerHTML) { p.innerHTML = M.esp.html; p.querySelector('details')?.addEventListener('toggle', (e) => { if (e.target.open) { tocada = null; pintar(); $('#info').style.display = 'none'; $('#leyenda').classList.add('oculto'); $('#mats').setAttribute('aria-pressed', false); } correrVista(); }); }
   correrVista();
   $('#esp').setAttribute('aria-pressed', verEsp); $('#mue').classList.toggle('oculto', !verEsp);
   $('#mue').textContent = verMue ? 'Ocultar mueble' : 'Mostrar mueble'; $('#mue').setAttribute('aria-pressed', !verMue);
@@ -724,6 +762,8 @@ function mostrarInfo(o) {
   bt('Acercar', () => acercar(o));
   bt('Cerrar', () => { tocada = null; pintar(); el.style.display = 'none'; }, 'x');
   el.append(b, m, s); if (can) el.append(s2); el.append(acc); el.style.display = 'block';
+  const det = $('#espacio details'); if (det?.open) det.open = false;   // un solo cuadro a la vez
+  $('#leyenda').classList.add('oculto'); $('#mats').setAttribute('aria-pressed', false);
 }
 
 function tam() {   // tamaño real antes del primer encuadre (si no, la cámara parte cuadrada y en el celular el espacio quedaba cortado)
