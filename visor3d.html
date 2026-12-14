@@ -156,7 +156,9 @@ async function cargarDatos() {
   if (window.MODELO_3D) return window.MODELO_3D;   // versión suelta (Artifact o archivo local): el modelo viene en modelo.js
   const urls = qs.getAll('json');
   if (urls.length) return { titulo: qs.get('titulo') || 'Prueba', docs: await Promise.all(urls.map(async (u) => ({ nombre: '', datos: await (await fetch(u)).json() }))) };
-  const pid = Number(qs.get('p'));
+  // el pedido viene en ?p=; si algún navegador lo pierde (Harold, 14-dic-2026: «falta el pedido» desde su app), se busca en #p= y en la página que abrió el visor
+  let pid = Number(qs.get('p') || new URLSearchParams(location.hash.slice(1)).get('p'));
+  if (!pid && enMarco) { try { pid = Number(parent.__pedido3d) || 0; } catch (e) { /* otra página */ } }
   if (!pid) throw new Error('Falta el pedido (visor3d.html?p=<id>)');
   const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
   const { data: ses } = await sb.auth.getSession();

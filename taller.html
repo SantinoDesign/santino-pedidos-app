@@ -447,8 +447,9 @@ async function verPlanos(x) {
 // ---------- 3D: el mismo visor de la app ----------
 function ver3d(x, docNombre) {
   registrar('vio 3D' + (docNombre ? ' · ' + docNombre.replace(/ · modelo 3D$/i, '') : ''), x.pedido_id, x.id);
+  window.__pedido3d = Number(x.pedido_id);
   const v = document.createElement('div'); v.id = 'v3d';
-  v.innerHTML = `<iframe src="visor3d.html?p=${Number(x.pedido_id)}${docNombre ? '&mn=' + encodeURIComponent(docNombre) : ''}&v=${Date.now()}#t=${encodeURIComponent(x.numero + ' · ' + x.cliente)}" title="Vista 3D" allow="fullscreen"></iframe>`;
+  v.innerHTML = `<iframe src="visor3d.html?p=${Number(x.pedido_id)}${docNombre ? '&mn=' + encodeURIComponent(docNombre) : ''}&v=${Date.now()}#p=${Number(x.pedido_id)}&t=${encodeURIComponent(x.numero + ' · ' + x.cliente)}" title="Vista 3D" allow="fullscreen"></iframe>`;
   document.body.append(v); history.pushState({ capa: 'v3d' }, '');
 }
 // el encabezado azul se esconde al bajar y vuelve al subir (Harold, 14-dic-2026: «al bajar que al tiro desaparezca»)
