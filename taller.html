@@ -187,25 +187,29 @@ function proyectos() {
   const m = new Map();
   (T.piezas || []).forEach((x, i) => {
     let g = m.get(x.pedido_id);
-    if (!g) m.set(x.pedido_id, g = { pid: x.pedido_id, numero: x.numero, cliente: x.cliente, items: [], tope: null, urgente: false, planos: 0, m3d: 0, empezado: null });
+    if (!g) m.set(x.pedido_id, g = { pid: x.pedido_id, numero: x.numero, cliente: x.cliente, items: [], tope: null, urgente: false, planos: 0, m3d: 0, empezado: null, pos: i, terminado: true });
+    if (!x.termino_en) g.terminado = false;
     g.items.push({ x, i });
     if (x.fecha_taller && (!g.tope || x.fecha_taller < g.tope)) g.tope = x.fecha_taller;
     g.urgente = g.urgente || !!x.urgente; g.planos = Math.max(g.planos, x.planos || 0); g.m3d = Math.max(g.m3d, x.modelo3d || 0);
     if (x.inicio_en && !g.empezado) g.empezado = x;
   });
-  return [...m.values()].sort((a, b) => (a.tope || '9999') < (b.tope || '9999') ? -1 : (a.tope || '9999') > (b.tope || '9999') ? 1 : 0);
+  // Orden = el de la ODT (fecha para el maestro y orden arrastrado, R-343): Harold fija ahí qué va primero (14-dic-2026). Lo terminado al final.
+  return [...m.values()].sort((a, b) => (a.terminado - b.terminado) || (a.pos - b.pos));
 }
+const enCola = () => proyectos().filter((g) => !g.terminado);
+const estadoMueble = (x) => x.termino_en ? '✓ terminado' : x.inicio_en ? 'empezado' : '';
 let proyActual = null, vistaAntes = 'inicio';
 function tarjetaProy(g) {
   const tarde = g.tope && g.tope < T.hoy, n = g.items.length;
-  const nombres = g.items.map(({ x }) => nombreCorto(x) + ((x.cantidad || 1) > 1 ? ' x' + x.cantidad : ''));
-  return `<article class="card toca${tarde ? ' tarde' : ''}" data-proy="${g.pid}">
+  const nombres = g.items.map(({ x }) => nombreCorto(x) + ((x.cantidad || 1) > 1 ? ' x' + x.cantidad : '') + (estadoMueble(x) ? ' · ' + estadoMueble(x) : ''));
+  return `<article class="card toca${tarde && !g.terminado ? ' tarde' : ''}" data-proy="${g.pid}">
       <div class="sup"><span><b>${esc(g.numero)}</b>${g.urgente ? '<span class="chip urg">URGENTE</span>' : ''}</span><span>${n} mueble${n === 1 ? '' : 's'}</span></div>
       <h2>${esc(g.cliente)}</h2>
       ${g.tope ? `<span class="tope">TOPE ${esc(fechaLarga(g.tope))}</span>` : ''}
       <div class="dat" style="margin-top:6px">${nombres.map((t) => '· ' + esc(t)).join('<br>')}</div>
-      ${g.empezado ? `<div class="empezado">✓ Empezado${g.empezado.inicio_por ? ' por ' + esc(g.empezado.inicio_por) : ''}</div>` : ''}
-      <div class="gris" style="margin-top:8px;font-size:17px">Toca para ver los muebles, el 3D y los planos</div>
+      ${g.terminado ? '<div class="empezado">✓ Terminado</div>' : g.empezado ? `<div class="empezado">✓ Empezado${g.empezado.inicio_por ? ' por ' + esc(g.empezado.inicio_por) : ''}</div>` : ''}
+      <div class="gris" style="margin-top:8px;font-size:17px">${g.terminado ? 'Toca para ver lo que se hizo' : 'Toca para ver los muebles, el 3D y los planos'}</div>
     </article>`;
 }
 function vProy() {
@@ -237,8 +241,8 @@ function pintar() {
   el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vInicio();
 }
 function vInicio() {
-  const P = proyectos(), hoy = T.hoy, atras = P.filter((g) => g.tope && g.tope < hoy).length;
-  const proximo = P.find((g) => !g.empezado) || P[0];
+  const P = enCola(), hoy = T.hoy, atras = P.filter((g) => g.tope && g.tope < hoy).length;
+  const haciendo = P.filter((g) => g.empezado), proximo = P.find((g) => !g.empezado);
   const tp = pendTareas(), ab = pedidosAbiertos(), res = (T.solicitudes || []).filter((s) => s.estado === 'Resuelta').length;
   const mes = MESL[Number(T.mes) - 1];
   let h = '';
@@ -252,7 +256,8 @@ function vInicio() {
     <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Buen trabajo, equipo' : 'Este mes recién parte'}</span></button>
     ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
   </div>`;
-  if (proximo) { h += `<h3 class="sec">${proximo.empezado ? 'En lo que están' : 'Lo que sigue'}</h3>` + tarjetaProy(proximo); }
+  if (haciendo.length) h += '<h3 class="sec">En lo que están</h3>' + haciendo.map(tarjetaProy).join('');
+  if (proximo) h += '<h3 class="sec">Lo que sigue</h3>' + tarjetaProy(proximo);
   return h;
 }
 function tarjeta(x, i, abierta = false, dentro = false) {
@@ -265,11 +270,14 @@ function tarjeta(x, i, abierta = false, dentro = false) {
       <div class="dat">${esc([madera(x), x.especial_txt].filter(Boolean).join(' · '))}${t ? `<div class="gris">${esc(t)}</div>` : ''}</div>
       ${x.indicaciones ? `<div class="ind">${esc(x.indicaciones)}</div>` : ''}
       ${x.inicio_en ? `<div class="empezado">✓ Empezado${x.inicio_por ? ' por ' + esc(x.inicio_por) : ''} el ${esc(diaHora(x.inicio_en))}</div>` : ''}
+      ${x.termino_en ? `<div class="empezado">✓ Terminado${x.termino_por ? ' por ' + esc(x.termino_por) : ''} el ${esc(diaHora(x.termino_en))}</div>` : ''}
       <div class="det">${abierta ? detalle(x, i, dentro) : ''}</div>
     </article>`;
 }
 function detalle(x, i, dentro = false) {
-  const empezar = x.inicio_en ? '' : x.espera_diseno ? '<p class="gris" style="margin:10px 0 0">Esperando que Harold apruebe el diseño: todavía no se empieza.</p>'
+  // Empecé y, una vez empezado, Terminé en la misma tarjeta (Harold, 14-dic-2026).
+  const empezar = x.termino_en ? '' : x.espera_diseno ? '<p class="gris" style="margin:10px 0 0">Esperando que Harold apruebe el diseño: todavía no se empieza.</p>'
+    : x.inicio_en ? `<button type="button" class="ya" data-acc="termine" data-i="${i}">Terminé</button>`
     : `<button type="button" class="ya" data-acc="empece" data-i="${i}">Empecé</button>`;
   const d = (x.descripcion || '').trim(), n = nombrePieza(x), resto = d.startsWith(n) ? d.slice(n.length).replace(/^[\s,·:]+/, '') : d;
   return `${resto && !dentro ? `<p class="gris" style="margin:10px 0 0">${esc(resto)}</p>` : ''}${dentro ? '<p class="gris" style="margin:8px 0 0;font-size:16px">El detalle está en los planos y en el 3D.</p>' : ''}
@@ -281,12 +289,13 @@ function detalle(x, i, dentro = false) {
 function vOdt() {
   const P = T.piezas || [], hoy = T.hoy;
   if (!P.length) return '<div class="msg">No hay trabajo en cola por ahora.</div>';
-  let h = '', ultimo;
-  proyectos().forEach((g) => {
+  let h = '', ultimo; const todos = proyectos(), hechos = todos.filter((g) => g.terminado);
+  todos.filter((g) => !g.terminado).forEach((g) => {
     const dia = g.tope || null;
-    if (dia !== ultimo) { ultimo = dia; h += `<div class="dia${dia && dia < hoy ? ' rojo' : ''}">${dia ? (dia < hoy ? 'Atrasado · tope ' : dia === hoy ? 'Hoy · ' : 'Tope ') + fechaLarga(dia) : 'Sin fecha tope (al final)'}</div>`; }
+    if (dia !== ultimo) { ultimo = dia; h += `<div class="dia${dia && dia < hoy ? ' rojo' : ''}">${dia ? (dia < hoy ? 'Atrasado · tope ' : dia === hoy ? 'Hoy · ' : 'Tope ') + fechaLarga(dia) : 'Sin fecha tope · en orden de trabajo'}</div>`; }
     h += tarjetaProy(g);
   });
+  if (hechos.length) h += '<div class="dia">Terminados (últimos 3 días)</div>' + hechos.map(tarjetaProy).join('');
   return h;
 }
 function vTareas() {
@@ -386,6 +395,12 @@ $('#vista').onclick = async (e) => {
       b.disabled = true; const { error } = await sb.rpc('maestro_iniciar', { p_linea: x.id });
       if (error) { b.disabled = false; return toast(error.message, 5000); }
       toast('Anotado: empezaste ' + nombrePieza(x)); return cargar();
+    }
+    if (acc === 'termine') {
+      if (!confirm(`¿Terminaste ${nombrePieza(x)} de ${x.numero}?`)) return;
+      b.disabled = true; const { error } = await sb.rpc('maestro_terminar', { p_linea: x.id });
+      if (error) { b.disabled = false; return toast(error.message, 5000); }
+      toast('Anotado: terminaste ' + nombrePieza(x) + '. Gracias'); return cargar();
     }
     if (acc === 'tarea') {
       b.disabled = true; const { error } = await sb.rpc('maestro_tarea_marcar', { p_id: Number(b.dataset.id), p_hecha: true });
