@@ -65,10 +65,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 .et{font:600 13px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:rgba(255,255,255,.9);color:#161616;border:1px solid #9a9a9a;border-radius:5px;padding:1px 5px;white-space:nowrap}
 @media (min-width:701px){.et{font-size:14px}}
 .et.pt{border-color:var(--c,#e8742c)}
-.et.pt{padding:0;border:0;background:none}
+.et.pt{padding:0;border:0;background:none;pointer-events:auto;cursor:pointer}
 .et.pt i{font-style:normal;display:inline-block;min-width:19px;line-height:19px;text-align:center;background:var(--c,#e8742c);color:#fff;border-radius:10px;font-size:12px;padding:0 3px}
 #espacio{position:absolute;left:8px;bottom:8px;max-height:min(55%,calc(100% - 16px))!important;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:4px 10px;z-index:2;max-height:calc(100% - 24px);max-width:min(380px,calc(100% - 24px));overflow:auto;font-size:16px}
-#espacio summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
+#espacio summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:8px;list-style:none}
+#espacio summary::-webkit-details-marker{display:none}
+#espacio summary span{margin-left:auto;font-weight:600;font-size:13px;border:1px solid var(--ink);border-radius:7px;padding:3px 8px}
+#espacio details[open] .ver,#espacio details:not([open]) .ocu{display:none}
 #espacio details[open] summary{margin-bottom:4px}
 #espacio{font-size:14px!important;max-height:min(42%,calc(100% - 16px))!important;border-width:1px!important}
 #espacio div{margin:4px 0;line-height:1.25}
@@ -500,18 +503,13 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
   const lineas = [];
   const h = num(ES.hueco) && ES.hueco.length === 6 ? ES.hueco : null;
   const [x0, y0, z0, x1, y1, z1] = h || [lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]];
-  const yf = y0 - 150;   // las cotas van en el suelo, delante del mueble
-  if (!(ES.cotas || []).length) {   // con cotas propias del JSON no se dibujan las automáticas (se repetían)
-    cota([x0, yf, z0], [x1, yf, z0], null);
-    cota([x0, yf, z0], [x0, yf, z1], null);
-    cota([x1, y0, z0], [x1, y1, z0], null);
-  }
   if (h) {
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0)), new THREE.LineDashedMaterial({ color: 0x474747, dashSize: 30, gapSize: 18 }));
     e.position.copy(pt([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])); e.computeLineDistances(); g.add(e);
   }
   lineas.push(`${h ? 'Espacio' : 'Mueble'}: ancho ${mm(x1 - x0)} · alto ${mm(z1 - z0)} · fondo ${mm(y1 - y0)} mm`);
-  for (const c of ES.cotas || []) if (num(c.de) && num(c.a)) cota(c.de, c.a, c.texto, 60);
+  // las cotas del JSON ya no se dibujan en el 3D (Harold, 13-dic-2026: «las cotas me bloquean la visión del mueble»): van al detalle
+  for (const c of ES.cotas || []) if (c.texto) lineas.push(String(c.texto));
   // puntos
   let puntos = (ES.puntos || []).filter((x) => num(x.p) && x.p.length === 3);
   if (!puntos.length) puntos = P.filter((p) => (esRefMat(p.mat) || /referencia/i.test(p.pieza)) && !/cara de adentro|interior/i.test(p.pieza)).map((p) => {
@@ -529,15 +527,19 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([P0, suelo]), new THREE.LineDashedMaterial({ color: c, dashSize: 25, gapSize: 15 }));
     l.computeLineDistances(); g.add(l);
     const alto = mm(q.p[2] - oz), izq = mm(q.p[0] - ox), est = q.estimado ? ' (estimada)' : '';
-    const e = etiqueta(`<i>${i + 1}</i>`, 'pt', P0.clone().add(new THREE.Vector3(0, 75, 0)));   // solo el número; el detalle va en «Puntos y medidas»
+    const e = etiqueta(`<i>${i + 1}</i>`, 'pt', P0.clone().add(new THREE.Vector3(0, 70, 0)));   // solo el número; al tocarlo, lleva al punto
     e.element.style.setProperty('--c', c); g.add(e); etiquetas.push(e);
+    q.info = { n: i + 1, P0, c, alto, izq, desde, est, nombre: q.nombre || q.tipo, nota: q.nota, estimado: q.estimado };
+    e.element.addEventListener('click', (ev) => { ev.stopPropagation(); verPunto(q.info); });
     items.push(`<div><i style="background:${c}">${i + 1}</i>${escHtml(q.nombre || q.tipo)}: <b style="display:inline">${alto} mm</b> desde el suelo${est}, <b style="display:inline">${izq} mm</b> ${desde}${q.nota ? `<br><small>${escHtml(q.nota)}</small>` : ''}${q.estimado ? '<br><small>Confirmar en obra antes de perforar</small>' : ''}</div>`);
   });
   const notas = (ES.notas || []).map((t) => `<div>· ${escHtml(t)}</div>`);
-  const html = `<details><summary>${escHtml(ES.nombre || 'Espacio')}: puntos y medidas</summary>` + lineas.map((t) => `<div>${escHtml(t)}</div>`).join('') + items.join('') + notas.join('') + '</details>';
+  const html = `<details><summary>${escHtml(ES.nombre || 'Espacio')} <span class="ver">Ver detalle</span><span class="ocu">Ocultar</span></summary>` + lineas.map((t) => `<div>${escHtml(t)}</div>`).join('') + items.join('') + notas.join('') + '</details>';
   const hay = !!(ES.muros?.length || h || puntos.length || ES.cotas?.length);
+  const mur = (ES.muros || []).filter((m) => num(m.b));
+  const lim = h || mur.length ? { xi: num([ES.origen?.x]) ? ES.origen.x : h ? h[0] : Math.min(...mur.map((m) => m.b[0])), xd: h ? h[3] : Math.max(...mur.map((m) => m.b[3])), zs: zSuelo } : null;
   for (const e of etiquetas) e.visible = false;
-  return { g, gc, etiquetas, caja, html, hay, puntos, muros: (ES.muros || []).length };
+  return { g, gc, etiquetas, caja, html, hay, puntos, lim, muros: (ES.muros || []).length };
 }
 const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -624,8 +626,8 @@ const lMed = new THREE.LineBasicMaterial({ color: 0x474747 });
 let claveMed = '';
 function actualizarMed() {
   if (!M) return;
-  const ver = verMed && k < 0.03 && (sola || !espVisible());
-  const clave = ver ? muebles.indexOf(M) + '|' + actual + '|' + (sola ? sola.i : '') : '';
+  const ver = verMed && k < 0.03, ev = espVisible() && M.esp.lim;
+  const clave = ver ? muebles.indexOf(M) + '|' + actual + '|' + (sola ? sola.i : '') + '|' + !!ev : '';
   if (clave === claveMed) return;
   claveMed = clave; gMed.clear();
   if (!ver) return;
@@ -641,7 +643,13 @@ function actualizarMed() {
     gMed.add(etiqueta(txt, '', A.clone().add(B).multiplyScalar(0.5)));
   };
   const up = new THREE.Vector3(0, 1, 0), lado = new THREE.Vector3(1, 0, 0);
-  linea([x0, y0, z0 - off], [x1, y0, z0 - off], up, mm(d[0]));     // ancho, abajo por delante
+  // Siempre las del mueble, por fuera y en cadena (Harold, 13-dic-2026). Con el espacio se suman, en la misma línea,
+  // lo libre a cada lado hasta el muro y la altura sobre el suelo si flota.
+  const L = ev ? M.esp.lim : null, zb = (L ? Math.min(z0, L.zs) : z0) - off;
+  if (L && x0 - L.xi > 5) linea([L.xi, y0, zb], [x0, y0, zb], up, fmt(x0 - L.xi));
+  linea([x0, y0, zb], [x1, y0, zb], up, mm(d[0]));                 // ancho, abajo por delante
+  if (L && L.xd - x1 > 5) linea([x1, y0, zb], [L.xd, y0, zb], up, fmt(L.xd - x1));
+  if (L && z0 - L.zs > 20) linea([x0 - off, y0, L.zs], [x0 - off, y0, z0], lado, fmt(z0 - L.zs));   // del suelo al mueble
   linea([x0 - off, y0, z0], [x0 - off, y0, z1], lado, mm(d[2]));   // alto, a la izquierda
   linea([x1 + off, y0, z0], [x1 + off, y1, z0], up, mm(d[1]));     // fondo, abajo a la derecha
 }
@@ -671,6 +679,25 @@ function dibujarSola(o) {
     linea(P([[i, b[i]], [j, q.p[j]]]), P([[i, q.p[i]], [j, q.p[j]]]), null, fmt(q.p[i] - b[i]), true);
     linea(P([[j, b[j]], [i, q.p[i]]]), P([[j, q.p[j]], [i, q.p[i]]]), null, fmt(q.p[j] - b[j]), true);
   }
+}
+function verPunto(q) {
+  tocada = null; pintar();
+  const el = $('#info'); el.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = `${q.n}. ${q.nombre}`;
+  const m = document.createElement('div'); m.className = 'med'; m.textContent = `${q.alto} alto · ${q.izq} izq.`;
+  const s = document.createElement('small'); s.textContent = `${q.alto} mm desde el suelo${q.est}, ${q.izq} mm ${q.desde}`;
+  el.append(b, m, s);
+  if (q.nota) { const x = document.createElement('small'); x.textContent = q.nota; el.append(x); }
+  if (q.estimado) { const x = document.createElement('small'); x.textContent = 'Confirmar en obra antes de perforar'; el.append(x); }
+  const acc = document.createElement('div'); acc.className = 'acc';
+  const bt = (t, f, cls) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; if (cls) x.className = cls; x.onclick = f; acc.append(x); };
+  bt('Ver todo', () => { el.style.display = 'none'; verMue = true; colocar(); encuadrar(vista, true); });
+  bt('Cerrar', () => { el.style.display = 'none'; }, 'x');
+  el.append(acc); el.style.display = 'block';
+  const det = $('#espacio details'); if (det?.open) det.open = false;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  verMue = false; colocar();   // los puntos suelen quedar detrás del mueble: se oculta para ver el muro («Mostrar mueble» lo trae)
+  enfocado = false; irCamara(q.P0.clone(), 1500, dir, true);
 }
 const vistaSola = (o) => { const b = o.p.b, d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], t = d.indexOf(Math.min(...d)); return t === 1 ? 'frente' : t === 2 ? 'arriba' : 'iso'; };
 $('#med').onclick = () => { verMed = !verMed; $('#med').setAttribute('aria-pressed', verMed); claveMed = '-'; colocar(); };
