@@ -61,8 +61,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 #etiq{position:absolute;inset:0;pointer-events:none;z-index:1}
 .et{font:700 16px/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#161616;border:2px solid #474747;border-radius:8px;padding:2px 7px;white-space:nowrap}
 .et.pt{border-color:var(--c,#e8742c)}
+.et.pt.solo{padding:2px 3px}
+.et.pt.solo i{margin:0}
 .et.pt i{font-style:normal;display:inline-block;min-width:22px;text-align:center;background:var(--c,#e8742c);color:#fff;border-radius:5px;margin-right:5px}
-#espacio{position:absolute;left:12px;bottom:12px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;z-index:2;max-height:calc(100% - 24px);max-width:min(460px,calc(100% - 24px));overflow:auto;font-size:16px}
+#espacio{position:absolute;left:12px;bottom:12px;max-height:min(55%,calc(100% - 24px))!important;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;z-index:2;max-height:calc(100% - 24px);max-width:min(380px,calc(100% - 24px));overflow:auto;font-size:16px}
 #espacio summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
 #espacio details[open] summary{margin-bottom:4px}
 #espacio div{margin:5px 0;line-height:1.3}
@@ -434,15 +436,17 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
   const h = num(ES.hueco) && ES.hueco.length === 6 ? ES.hueco : null;
   const [x0, y0, z0, x1, y1, z1] = h || [lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]];
   const yf = y0 - 150;   // las cotas van en el suelo, delante del mueble
-  cota([x0, yf, z0], [x1, yf, z0], null);
-  cota([x0, yf, z0], [x0, yf, z1], null);
-  cota([x1, y0, z0], [x1, y1, z0], null);
+  if (!(ES.cotas || []).length) {   // con cotas propias del JSON no se dibujan las automáticas (se repetían)
+    cota([x0, yf, z0], [x1, yf, z0], null);
+    cota([x0, yf, z0], [x0, yf, z1], null);
+    cota([x1, y0, z0], [x1, y1, z0], null);
+  }
   if (h) {
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0)), new THREE.LineDashedMaterial({ color: 0x474747, dashSize: 30, gapSize: 18 }));
     e.position.copy(pt([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])); e.computeLineDistances(); g.add(e);
   }
   lineas.push(`${h ? 'Espacio' : 'Mueble'}: ancho ${mm(x1 - x0)} · alto ${mm(z1 - z0)} · fondo ${mm(y1 - y0)} mm`);
-  for (const c of ES.cotas || []) if (num(c.de) && num(c.a)) { cota(c.de, c.a, c.texto, 60); if (c.texto) lineas.push(String(c.texto)); }
+  for (const c of ES.cotas || []) if (num(c.de) && num(c.a)) cota(c.de, c.a, c.texto, 60);
   // puntos
   let puntos = (ES.puntos || []).filter((x) => num(x.p) && x.p.length === 3);
   if (!puntos.length) puntos = P.filter((p) => (esRefMat(p.mat) || /referencia/i.test(p.pieza)) && !/cara de adentro|interior/i.test(p.pieza)).map((p) => {
@@ -460,8 +464,8 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([P0, suelo]), new THREE.LineDashedMaterial({ color: c, dashSize: 25, gapSize: 15 }));
     l.computeLineDistances(); g.add(l);
     const alto = mm(q.p[2] - oz), izq = mm(q.p[0] - ox), est = q.estimado ? ' (estimada)' : '';
-    const e = etiqueta(`<i>${i + 1}</i>alto ${alto}${est} · ${izq} izq.`, 'pt', P0.clone().add(new THREE.Vector3(55, 0, 0)));
-    e.center.set(0, 0.5); e.element.style.setProperty('--c', c); g.add(e); etiquetas.push(e);
+    const e = etiqueta(q.tipo === 'otro' ? `<i>${i + 1}</i>` : `<i>${i + 1}</i>alto ${alto}${est} · ${izq} izq.`, 'pt' + (q.tipo === 'otro' ? ' solo' : ''), P0.clone().add(new THREE.Vector3(q.p[0] > (x0 + x1) / 2 ? -55 : 55, 0, 0)));
+    e.center.set(q.p[0] > (x0 + x1) / 2 ? 1 : 0, 0.5); e.element.style.setProperty('--c', c); g.add(e); etiquetas.push(e);
     items.push(`<div><i style="background:${c}">${i + 1}</i>${escHtml(q.nombre || q.tipo)}: <b style="display:inline">${alto} mm</b> desde el suelo${est}, <b style="display:inline">${izq} mm</b> ${desde}${q.nota ? `<br><small>${escHtml(q.nota)}</small>` : ''}${q.estimado ? '<br><small>Confirmar en obra antes de perforar</small>' : ''}</div>`);
   });
   const notas = (ES.notas || []).map((t) => `<div>· ${escHtml(t)}</div>`);
@@ -547,11 +551,19 @@ function pintarLeyenda() {
 $('#mats').onclick = () => { const l = $('#leyenda'), ver = l.classList.toggle('oculto') === false; $('#mats').setAttribute('aria-pressed', ver); if (ver && verEsp) { verEsp = false; colocar(); } };
 
 // ---------- espacio: botones y panel ----------
+// con el panel de medidas abierto en pantalla ancha, la vista se corre a la derecha para que el panel no tape el mueble
+function correrVista() {
+  const p = $('#espacio'), w = view.clientWidth, h = view.clientHeight;
+  const abierto = !p.classList.contains('oculto') && p.querySelector('details')?.open && w >= 700;
+  if (abierto && w && h) camera.setViewOffset(w, h, -(p.offsetWidth + 12) / 2, 0, w, h); else camera.clearViewOffset();
+}
 function pintarEspacio() {
   if (!M) return;
   const ver = espVisible();
   M.esp.g.visible = ver; for (const e of M.esp.etiquetas) e.visible = ver;
-  const p = $('#espacio'); p.classList.toggle('oculto', !ver); if (ver && !p.innerHTML) p.innerHTML = M.esp.html;
+  const p = $('#espacio'); p.classList.toggle('oculto', !ver);
+  if (ver && !p.innerHTML) { p.innerHTML = M.esp.html; p.querySelector('details')?.addEventListener('toggle', correrVista); }
+  correrVista();
   $('#esp').setAttribute('aria-pressed', verEsp); $('#mue').classList.toggle('oculto', !verEsp);
   $('#mue').textContent = verMue ? 'Ocultar mueble' : 'Mostrar mueble'; $('#mue').setAttribute('aria-pressed', !verMue);
 }
@@ -660,7 +672,7 @@ function mostrarInfo(o) {
 
 const ro = new ResizeObserver(() => {
   const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); etiq.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); etiq.setSize(w, h); camera.aspect = w / h; correrVista(); camera.updateProjectionMatrix();
   if (M && !cam) encuadrar(vista, false, kAnim ? kAnim.a : k);
 });
 const suave = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
