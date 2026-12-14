@@ -25,7 +25,11 @@ const TAR_TONOS = ['1', '2', '3', '4', '5', 'Negro', 'Nogal'];
 const TAR_MEDIDAS = { Pino: [[4, 120, 80], [6, 160, 90], [8, 190, 90]], Lenga: [[4, 130, 90], [6, 170, 90], [8, 210, 100]] };
 TAR_MEDIDAS['Roble Americano'] = TAR_MEDIDAS.Lenga; TAR_MEDIDAS['Roble Chileno'] = TAR_MEDIDAS.Lenga; // 17-nov: mismas medidas de lenga, más Otra medida
 const tarAdmin = () => yo && yo.rol === 'admin';
-const tarEsMia = t => !t.responsable || t.responsable === yo.id || tarAdmin();
+const tarEsMia = t => (!t.responsable && !t.area_taller) || t.responsable === yo.id || tarAdmin();
+/* Tareas para el taller (0127, 13-dic-2026): area_taller = «Armado muebles» es para Alex y Amador (equipo Proyectos) o un maestro con su usuario;
+   las ven en su tablero (taller.html). A Alexis no se le cuentan como suyas. */
+const TAR_NOMBRE_AREA = a => a === 'Armado muebles' ? 'Proyectos' : a;
+const tarDeOtro = t => !!t.area_taller || (TAR.maestros || []).some(m => m.id === t.responsable);
 
 /* ---------- datos ---------- */
 async function tarCargar() {
@@ -41,15 +45,16 @@ async function tarCargar() {
   }
   // 17-nov: medidas de referencia de las estructuras por madera de la cubierta (migración 0110); si falla, el conteo sigue igual
   try { const m = await sb.from('estructura_medida').select('modelo, personas, para_madera, largo_cm'); TAR.estMed = m.data || []; } catch (e) { TAR.estMed = []; }
+  if (tarAdmin()) { try { const m = await sb.from('perfil').select('id, nombre, area_taller').eq('rol', 'maestro').eq('activo', true).order('nombre'); TAR.maestros = m.data || []; } catch (e) { TAR.maestros = []; } }
   const compras = await tarCargarCompras();
   try { TAR.comprasOrden = await rpc('tareas_compras_orden', {}); } catch (e) { TAR.comprasOrden = null; }
   TAR.pend = tarPendientes(tareas) + tarComprasPend(compras); tarPintarBadge();
   return { tareas, lineas, compras };
 }
-function tarPendientes(tareas) { const h = hoyISO(); return tareas.filter(t => !t.hecha_en && t.fecha <= h && (tarAdmin() || !t.responsable || t.responsable === yo.id)).length; }
+function tarPendientes(tareas) { const h = hoyISO(); return tareas.filter(t => !t.hecha_en && t.fecha <= h && (tarAdmin() ? !tarDeOtro(t) : ((!t.responsable && !t.area_taller) || t.responsable === yo.id))).length; }
 async function tarContarPendientes() {
   try {
-    const { data, error } = await sb.from('tarea_dia').select('id, fecha, responsable, hecha_en').is('hecha_en', null).lte('fecha', hoyISO());
+    const { data, error } = await sb.from('tarea_dia').select('id, fecha, responsable, hecha_en, area_taller').is('hecha_en', null).lte('fecha', hoyISO());
     if (error) return; TAR.pend = tarPendientes(data || []) + tarComprasPend(await tarCargarCompras()); tarPintarBadge();
   } catch (e) { /* sin módulo o sin permiso: no muestra número */ }
 }
@@ -162,7 +167,7 @@ function tarDetalleHtml(det) {
 }
 function tarHtml(t, D) {
   const h = hoyISO(), hecha = !!t.hecha_en, atrasada = !hecha && t.fecha < h;
-  const quien = t.responsable_nombre ? esc(t.responsable_nombre) : 'cualquiera';
+  const quien = t.area_taller ? 'equipo ' + esc(TAR_NOMBRE_AREA(t.area_taller)) : t.responsable_nombre ? esc(t.responsable_nombre) : 'cualquiera';
   const estado = hecha ? `<span class="chip ok">HECHA</span>` : atrasada ? `<span class="chip urgente">ATRASADA</span>` : '';
   const cuando = (t.fecha === h ? '' : ` · ${fecha(t.fecha, true)}`) + (t.hora ? ` · ${t.hora.slice(0, 5)}` : '');
   const nueva = tarSinLeer(t) ? '<span class="chip tar-nueva">NUEVA</span>' : '';
@@ -216,7 +221,7 @@ function tarCompraHtml(c) {
 
 /* ---------- casillas y lectura (migración 0108) ---------- */
 // Sin leer = no la creé yo, es mía o de cualquiera, no está hecha y no la he abierto
-const tarSinLeer = t => !t.hecha_en && !t.leida_en && t.creada_por !== yo.id && (!t.responsable || t.responsable === yo.id);
+const tarSinLeer = t => !t.hecha_en && !t.leida_en && t.creada_por !== yo.id && ((!t.responsable && !t.area_taller) || t.responsable === yo.id);
 function tarItemsHtml(t) {
   const items = t.items || []; if (!items.length) return '';
   const puede = tarAdmin() || (tarEsMia(t) && !t.hecha_en);
@@ -454,8 +459,10 @@ function tarFormLinea(l) {
 
 /* Nueva tarea o editar (solo Harold) */
 function tarFormTarea(t) {
-  const PERSONAS = [['', 'Cualquiera'], [yo.id, yo.nombre.split(' ')[0]], [TAR_ALEXIS, 'Alexis']];
-  const x = t || { fecha: hoyISO(), tipo: 'texto', responsable: PERSONAS[2][0] };
+  const areas = [...new Set((TAR.maestros || []).map(m => m.area_taller).filter(Boolean))];
+  const PERSONAS = [['', 'Cualquiera'], [yo.id, yo.nombre.split(' ')[0]], [TAR_ALEXIS, 'Alexis'],
+    ...areas.map(a => ['area:' + a, 'Equipo ' + TAR_NOMBRE_AREA(a) + ' (todos)']), ...(TAR.maestros || []).map(m => [m.id, m.nombre.split(' ')[0] + ' (' + TAR_NOMBRE_AREA(m.area_taller) + ')'])];
+  const x = t ? { ...t, responsable: t.area_taller ? 'area:' + t.area_taller : t.responsable } : { fecha: hoyISO(), tipo: 'texto', responsable: PERSONAS[2][0] };
   modal(`<h2>${t ? 'Editar tarea' : 'Nueva tarea'}</h2><form id="f-tarea" class="campos tar-campos-tarea">
     <label class="campo ancho">Qué hay que hacer <input name="titulo" value="${esc(x.titulo || '')}" required placeholder="Ej. Ordenar las cubiertas de pino"></label>
     <label class="campo ancho">Detalle (opcional) <textarea name="detalle" placeholder="Cómo hacerlo, para qué es">${esc(x.detalle || '')}</textarea></label>
@@ -470,7 +477,7 @@ function tarFormTarea(t) {
   $('#tt-cerrar').onclick = cerrarModal;
   f.onsubmit = async ev => {
     ev.preventDefault();
-    const fila = { titulo: f.titulo.value.trim(), detalle: f.detalle.value.trim() || null, fecha: f.fecha.value, hora: f.hora.value || null, responsable: f.responsable.value || null, tipo: f.tipo.value };
+    const fila = { titulo: f.titulo.value.trim(), detalle: f.detalle.value.trim() || null, fecha: f.fecha.value, hora: f.hora.value || null, responsable: f.responsable.value.startsWith('area:') ? null : (f.responsable.value || null), area_taller: f.responsable.value.startsWith('area:') ? f.responsable.value.slice(5) : null, tipo: f.tipo.value };
     const r = t ? await sb.from('tarea_dia').update(fila).eq('id', t.id).select('id') : await sb.from('tarea_dia').insert(fila).select('id');
     if (r.error) return aviso(errorDe(r.error), true);
     // Casillas: las que siguen igual se mantienen (con su marca), las quitadas se borran y las nuevas se agregan

@@ -9,23 +9,40 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icono-192.png">
 <style>
-/* Vista Taller (13-dic-2026, migración 0125): la ODT del taller del maestro en su celular (Android vertical primero), con planos, cortes
-   y el 3D de cada pedido. Misma app y mismo acceso que la de pedidos; el rol «maestro» entra directo aquí.
-   Nunca muestra montos, saldos, abonos ni teléfono, correo o dirección del cliente (R-327): la función taller_odt no los entrega.
-   Letra de 16 px o más y botones grandes: maestros mayores, con lentes. */
-:root{color-scheme:light;--ink:#161616;--gris:#474747;--azul:#0081A6;--linea:#cfcfcf;--rojo:#b3261e}
+/* Tablero del maestro (13-dic-2026, migraciones 0125 y 0127). Harold: «un tablero inicial, súper simple y ameno»: órdenes de trabajo,
+   tareas, lo que el maestro pide (le salta a Alexis como tarea del día), proyectos entregados en el mes y mensajes de Harold;
+   imprimir planos, ver el 3D y apretar «Empecé». El taller «Armado muebles» se llama «Proyectos» (Harold, 13-dic).
+   Cada maestro con su usuario ve solo su taller; lo que hace queda en el registro que ve Harold.
+   Nunca muestra montos, saldos, abonos ni teléfono, correo o dirección del cliente (R-327): taller_tablero no los entrega.
+   Letra de 18 px o más y botones grandes: maestros mayores, con lentes. Colores del Manual de Marca (R-081). */
+:root{color-scheme:light;--ink:#161616;--gris:#474747;--azul:#0081A6;--azul2:#0081a61a;--linea:#d4d4d4;--rojo:#b3261e}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#f3f3f3;color:var(--ink);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button,select{font:inherit}
+body{margin:0;background:#f2f2f2;color:var(--ink);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-header h1{margin:0;font-size:21px;flex:1;line-height:1.2}
-header h1 small{display:block;font-size:16px;font-weight:400;opacity:.9}
+header h1{margin:0;font-size:22px;flex:1;line-height:1.2}
+header h1 small{display:block;font-size:16px;font-weight:400;opacity:.92}
 header button,header select{min-height:48px;padding:0 14px;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px;font-weight:600;font-size:17px}
 header select option{color:var(--ink)}
-main{max-width:760px;margin:0 auto;padding:12px 10px 40px}
+#volver{display:none}
+body.sub #volver{display:inline-block}
+main{max-width:760px;margin:0 auto;padding:12px 10px 60px}
+h3.sec{margin:20px 4px 10px;font-size:19px;color:var(--gris)}
+/* inicio */
+.aviso{background:#fff;border-left:8px solid var(--azul);border-radius:12px;padding:12px 14px;margin:0 0 10px;font-size:19px;white-space:pre-wrap}
+.aviso b{display:block;font-size:15px;color:var(--azul);margin-bottom:2px;text-transform:uppercase;letter-spacing:.03em}
+.pedir{display:block;width:100%;min-height:64px;margin:6px 0 14px;border:0;border-radius:14px;background:var(--azul);color:#fff;font-size:21px;font-weight:700}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:#fff;border:2px solid var(--linea);border-radius:16px;padding:14px;text-align:left;min-height:128px;display:flex;flex-direction:column;cursor:pointer}
+.tile .n{font-size:44px;font-weight:800;line-height:1;color:var(--azul)}
+.tile .t{font-size:19px;font-weight:700;margin-top:6px}
+.tile .s{font-size:16px;color:var(--gris);margin-top:auto;padding-top:6px}
+.tile.alerta{border-color:var(--rojo)} .tile.alerta .s{color:var(--rojo);font-weight:700}
+/* tarjetas */
 .dia{margin:18px 4px 8px;font-size:18px;font-weight:700}
 .dia.rojo{color:var(--rojo)}
-.card{background:#fff;border:2px solid var(--linea);border-radius:14px;margin:0 0 12px;padding:14px;cursor:pointer}
+.card{background:#fff;border:2px solid var(--linea);border-radius:14px;margin:0 0 12px;padding:14px}
+.card.toca{cursor:pointer}
 .card.tarde{border-color:var(--rojo)}
 .card .sup{display:flex;justify-content:space-between;gap:10px;font-size:17px;color:var(--gris)}
 .card .sup b{color:var(--ink)}
@@ -37,46 +54,90 @@ main{max-width:760px;margin:0 auto;padding:12px 10px 40px}
 .tarde .tope{background:var(--rojo)}
 .chip{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:0 8px;font-size:16px;font-weight:700;margin-left:6px}
 .urg{border-color:var(--rojo);color:var(--rojo)}
+.estado{display:inline-block;border-radius:8px;padding:2px 10px;font-size:16px;font-weight:700;background:var(--azul2);color:var(--azul)}
+.estado.ok{background:var(--azul);color:#fff}
+.estado.gris{background:#e6e6e6;color:var(--gris)}
+.empezado{margin-top:8px;font-size:17px;font-weight:700;color:var(--azul)}
 .acc{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.acc button{flex:1 1 140px;min-height:56px;border:2px solid var(--ink);background:#fff;border-radius:12px;font-weight:700;font-size:18px;color:var(--ink)}
-.acc button.p3d{background:var(--azul);border-color:var(--azul);color:#fff}
+.acc button{flex:1 1 140px;min-height:56px;border:2px solid var(--ink);background:#fff;border-radius:12px;font-weight:700;font-size:18px}
+.acc button.p{background:var(--azul);border-color:var(--azul);color:#fff}
+.acc button.ya{background:var(--ink);border-color:var(--ink);color:#fff}
 .gris{color:var(--gris)}
 .msg{padding:30px 14px;text-align:center;font-size:20px;color:var(--gris)}
-.msg a{color:var(--azul)}
-/* visor de planos: cada hoja como imagen a lo ancho; se acerca con los dedos */
+.fila{display:flex;justify-content:space-between;gap:10px;background:#fff;border-radius:12px;padding:12px 14px;margin:0 0 8px;font-size:18px}
+.fila small{display:block;color:var(--gris);font-size:16px}
+/* formulario (pantalla completa en el celular) */
+.capa{position:fixed;inset:0;z-index:40;background:#fff;overflow:auto}
+.capa .cab{position:sticky;top:0;background:var(--azul);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px}
+.capa .cab h2{margin:0;flex:1;font-size:21px}
+.capa .cab button{min-height:48px;padding:0 14px;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px;font-weight:700}
+.capa form{max-width:640px;margin:0 auto;padding:14px}
+.capa label{display:block;font-weight:700;margin:16px 0 6px;font-size:19px}
+.capa input,.capa select,.capa textarea{width:100%;min-height:54px;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:19px;background:#fff}
+.capa textarea{min-height:90px}
+.rapidos{display:flex;flex-wrap:wrap;gap:8px}
+.rapidos button{min-height:48px;padding:0 14px;border:2px solid var(--azul);background:#fff;color:var(--azul);border-radius:24px;font-weight:700;font-size:17px}
+.rapidos button.on{background:var(--azul);color:#fff}
+.enviar{display:block;width:100%;min-height:62px;margin:22px 0 10px;border:0;border-radius:14px;background:var(--azul);color:#fff;font-size:21px;font-weight:700}
+.nota{font-size:16px;color:var(--gris)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--ink);color:#fff;padding:14px 20px;border-radius:12px;font-size:18px;max-width:92vw;display:none}
+/* visor de planos: cada hoja como imagen a lo ancho; se acerca con los dedos; Imprimir saca solo las hojas */
 #planos{position:fixed;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column}
 #planos .barra{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
 #planos .barra select{flex:1 1 200px;min-height:52px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font-size:18px;font-weight:600;background:#fff}
 #planos .barra button{min-height:52px;padding:0 18px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:700;font-size:18px}
+#planos .barra button.p{background:var(--azul);border-color:var(--azul);color:#fff}
 #planos .hojas{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#e9e9e9;padding:8px}
 #planos .hojas img{display:block;width:100%;height:auto;margin:0 0 10px;background:#fff;box-shadow:0 1px 3px #0003}
-#planos .zoom{width:100%;transform-origin:0 0}
 #v3d{position:fixed;inset:0;z-index:30;background:#fff}
 #v3d iframe{border:0;width:100%;height:100%;display:block}
 .oculto{display:none!important}
-button:focus-visible,select:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+@media print{
+  @page{size:landscape;margin:6mm}
+  body{background:#fff}
+  body>*:not(#planos){display:none!important}
+  #planos{position:static;display:block}
+  #planos .barra{display:none}
+  #planos .hojas{overflow:visible;background:#fff;padding:0}
+  #planos .hojas img{box-shadow:none;margin:0;max-height:190mm;width:auto;max-width:100%;page-break-after:always;break-after:page;filter:grayscale(1) contrast(1.4)}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 </head>
 <body>
 <header>
+  <button id="volver" type="button" aria-label="Volver al inicio">‹ Inicio</button>
   <h1 id="tit">Taller<small id="sub">Cargando…</small></h1>
-  <select id="area" class="oculto" aria-label="Taller"><option>Carpintería</option><option>Armado muebles</option><option>Soldadura</option><option>Barniz</option><option>Pintura</option></select>
+  <select id="area" class="oculto" aria-label="Taller"><option value="Armado muebles">Proyectos</option><option>Carpintería</option><option>Soldadura</option><option>Barniz</option><option>Pintura</option></select>
   <button id="recargar" type="button">Actualizar</button>
   <button id="salir" type="button">Salir</button>
 </header>
-<main id="lista"><div class="msg">Cargando la ODT…</div></main>
+<main id="vista"><div class="msg">Cargando…</div></main>
+<div id="toast" role="status"></div>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
-const $ = (s) => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const fechaLarga = (s) => { const d = new Date(s + 'T12:00:00'); return `${DIA[d.getDay()]} ${d.getDate()}-${MES[d.getMonth()]}`; };
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const fechaLarga = (s) => { const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return `${DIA[d.getDay()]} ${d.getDate()}-${MES[d.getMonth()]}`; };
+const fechaCorta = (s) => { const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return `${d.getDate()}-${MES[d.getMonth()]}`; };
+const hora = (s) => new Date(s).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
+const diaHora = (s) => { const d = new Date(s); return fechaCorta(d.toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' })) + ' ' + hora(s); };
+const iso = (dias = 0) => { const d = new Date(); d.setDate(d.getDate() + dias); return d.toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' }); };
 const num = (n) => String(n).replace('.', ',');
-let yo = null, datos = null;
+const NOMBRE_AREA = { 'Armado muebles': 'Proyectos' };   // Harold 13-dic: el taller de armado se llama «Proyectos»
+const nombreArea = (a) => NOMBRE_AREA[a] || a;
+let yo = null, T = null, vista = 'inicio';
 
+function toast(t, ms = 3200) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { el.style.display = 'none'; }, ms); }
+const registrar = (accion, pedido = null, linea = null) => { if (yo && yo.rol === 'maestro') sb.rpc('maestro_registrar', { p_accion: accion, p_pedido: pedido, p_linea: linea }).then(() => {}, () => {}); };
+
+// ---------- piezas (igual que la ODT) ----------
 function nombrePieza(x) {
   const mod = x.tipo === 'Base' ? (x.modelo_base || x.modelo_cubierta) : (x.modelo_cubierta || x.modelo_base);
   if (['Cubierta', 'Base', 'Mesa'].includes(x.tipo) && mod && mod !== 'ESPECIAL') return x.tipo + ' ' + mod.charAt(0) + mod.slice(1).toLowerCase();
@@ -85,7 +146,7 @@ function nombrePieza(x) {
 }
 function medidas(x) {
   if (x.medida_texto) return x.medida_texto;
-  if (!x.largo_cm) return 'Medidas por definir: ver plano';
+  if (!x.largo_cm) return 'Medidas: ver plano';
   if (x.forma === 'CIRC' && (!x.ancho_cm || x.ancho_cm === x.largo_cm)) return `Ø ${num(x.largo_cm)} cm${x.largo_ext_cm ? ' a ' + num(x.largo_ext_cm) + ' ext.' : ''}`;
   return [x.largo_cm, x.ancho_cm, x.alto_cm].filter(Boolean).map(num).join(' × ') + ' cm' + (x.largo_ext_cm ? ` (extiende a ${num(x.largo_ext_cm)})` : '');
 }
@@ -93,49 +154,196 @@ function madera(x) {
   const m = x.tipo === 'Base' ? x.material_base : (x.material_cubierta || x.material_base);
   return [m ? m.charAt(0) + m.slice(1).toLowerCase() : null, x.espesor_mm ? num(x.espesor_mm) + ' mm' : null].filter(Boolean).join(' · ');
 }
-const termino = (x) => [x.tono || x.color, x.nota_acabado, x.acabado && x.acabado !== yo?.area && !/^sin/i.test(x.acabado) ? 'después va a ' + x.acabado : null].filter(Boolean).join(' · ');
+const termino = (x) => [x.tono || x.color, x.nota_acabado, x.acabado && x.acabado !== T?.area && !/^sin/i.test(x.acabado) ? 'después va a ' + x.acabado : null].filter(Boolean).join(' · ');
 
+// ---------- datos ----------
 async function cargar() {
-  $('#lista').innerHTML = '<div class="msg">Cargando la ODT…</div>';
   const area = yo.rol === 'maestro' ? null : $('#area').value;
-  const { data, error } = await sb.rpc('taller_odt', { p_area: area });
-  if (error) { $('#lista').innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
-  datos = data; yo.area = data.area;
-  $('#tit').firstChild.textContent = 'Taller ' + data.area + ' ';
-  $('#sub').textContent = (data.nombre ? data.nombre + ' · ' : '') + data.piezas.length + ' pieza' + (data.piezas.length === 1 ? '' : 's') + ' · ' + (data.etapa === 'Fabricación' ? 'en cola y fabricando' : 'en cola y en ' + data.etapa.toLowerCase());
+  const { data, error } = await sb.rpc('taller_tablero', { p_area: area });
+  if (error) { $('#vista').innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
+  T = data;
+  $('#tit').firstChild.textContent = nombreArea(T.area) + ' ';
+  const hola = T.nombre ? 'Hola ' + T.nombre.split(' ')[0] + ' · ' : (yo.rol === 'maestro' ? '' : 'Lo que ve el equipo · ');
+  $('#sub').textContent = hola + fechaLarga(T.hoy);
   pintar();
 }
+const pendTareas = () => (T.tareas || []).filter((t) => !t.hecha_en);
+const pedidosAbiertos = () => (T.solicitudes || []).filter((s) => s.estado === 'Pedida');
+function pedidosOdt() { const m = new Map(); (T.piezas || []).forEach((x) => { if (!m.has(x.pedido_id)) m.set(x.pedido_id, x.numero + ' · ' + x.cliente); }); return [...m]; }
+
+// ---------- pantallas ----------
+function ir(v, push = true) { vista = v; document.body.classList.toggle('sub', v !== 'inicio'); if (push && v !== 'inicio') history.pushState({ v }, ''); window.scrollTo(0, 0); pintar(); }
 function pintar() {
-  const hoy = datos.hoy, P = datos.piezas;
-  if (!P.length) { $('#lista').innerHTML = '<div class="msg">No hay piezas en tu ODT por ahora.</div>'; return; }
-  let html = '', ultimo = undefined;
-  P.forEach((x, i) => {
-    const dia = x.fecha_taller || null;
-    if (dia !== ultimo) { ultimo = dia; html += `<div class="dia${dia && dia < hoy ? ' rojo' : ''}">${dia ? (dia < hoy ? 'Atrasado · tope ' : dia === hoy ? 'Hoy · ' : 'Tope ') + fechaLarga(dia) : 'Sin fecha tope (al final)'}</div>`; }
-    const tarde = dia && dia < hoy, t = termino(x);
-    html += `<article class="card${tarde ? ' tarde' : ''}" data-i="${i}">
+  if (!T) return;
+  const el = $('#vista');
+  el.innerHTML = vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vInicio();
+}
+function vInicio() {
+  const P = T.piezas || [], hoy = T.hoy, atras = P.filter((x) => x.fecha_taller && x.fecha_taller < hoy).length;
+  const proximo = P.find((x) => !x.inicio_en) || P[0];
+  const tp = pendTareas(), ab = pedidosAbiertos(), res = (T.solicitudes || []).filter((s) => s.estado === 'Resuelta').length;
+  const mes = MESL[Number(T.mes) - 1];
+  let h = '';
+  (T.avisos || []).forEach((a) => { h += `<div class="aviso"><b>Mensaje de Harold</b>${esc(a.texto)}</div>`; });
+  if (yo.rol === 'maestro') h += `<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
+  else h += `<button class="pedir" type="button" data-ir="aviso">Escribir un mensaje al equipo</button>`;
+  h += `<div class="tiles">
+    <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"><span class="n">${P.length}</span><span class="t">Órdenes de trabajo</span><span class="s">${atras ? atras + ' atrasada' + (atras === 1 ? '' : 's') : proximo && proximo.fecha_taller ? 'Próxima: ' + esc(proximo.numero) + ' · tope ' + fechaCorta(proximo.fecha_taller) : P.length ? 'Toca para verlas' : 'Sin trabajo en cola'}</span></button>
+    <button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Tareas</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>
+    <button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${yo.rol === 'maestro' ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>
+    <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Buen trabajo, equipo' : 'Este mes recién parte'}</span></button>
+    ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
+  </div>`;
+  if (proximo) { h += `<h3 class="sec">${proximo.inicio_en ? 'En lo que están' : 'Lo que sigue'}</h3>` + tarjeta(proximo, P.indexOf(proximo), true); }
+  return h;
+}
+function tarjeta(x, i, abierta = false) {
+  const hoy = T.hoy, dia = x.fecha_taller, tarde = dia && dia < hoy, t = termino(x);
+  return `<article class="card toca${tarde ? ' tarde' : ''}" data-i="${i}">
       <div class="sup"><span><b>${esc(x.numero)}</b> · ${esc(x.cliente)}${x.urgente ? '<span class="chip urg">URGENTE</span>' : ''}</span><span>${x.etapa === 'En cola' ? 'En cola' : '<b>' + esc(x.etapa) + '</b>'}</span></div>
       <h2>${esc(nombrePieza(x))}${(x.cantidad || 1) > 1 ? ' <span class="chip">x' + x.cantidad + '</span>' : ''}</h2>
       ${dia ? `<span class="tope">TOPE ${esc(fechaLarga(dia))}</span>` : ''}
       <div class="med">${esc(medidas(x))}</div>
       <div class="dat">${esc([madera(x), x.especial_txt].filter(Boolean).join(' · '))}${t ? `<div class="gris">${esc(t)}</div>` : ''}</div>
       ${x.indicaciones ? `<div class="ind">${esc(x.indicaciones)}</div>` : ''}
-      <div class="det oculto"></div>
+      ${x.inicio_en ? `<div class="empezado">✓ Empezado${x.inicio_por ? ' por ' + esc(x.inicio_por) : ''} el ${esc(diaHora(x.inicio_en))}</div>` : ''}
+      <div class="det">${abierta ? detalle(x, i) : ''}</div>
     </article>`;
-  });
-  $('#lista').innerHTML = html;
 }
-// tocar una pieza: descripción completa y botones de planos y 3D del pedido
-$('#lista').onclick = (e) => {
+function detalle(x, i) {
+  const empezar = x.inicio_en ? '' : x.espera_diseno ? '<p class="gris" style="margin:10px 0 0">Esperando que Harold apruebe el diseño: todavía no se empieza.</p>'
+    : `<button type="button" class="ya" data-acc="empece" data-i="${i}">Empecé</button>`;
+  const d = (x.descripcion || '').trim(), n = nombrePieza(x), resto = d.startsWith(n) ? d.slice(n.length).replace(/^[\s,·:]+/, '') : d;
+  return `${resto ? `<p class="gris" style="margin:10px 0 0">${esc(resto)}</p>` : ''}
+    <div class="acc">${empezar}
+    ${x.planos ? `<button type="button" data-acc="planos" data-i="${i}">Planos (${x.planos})</button>` : '<span class="gris">Sin planos cargados</span>'}
+    ${x.modelo3d ? `<button type="button" class="p" data-acc="3d" data-i="${i}">Ver 3D</button>` : ''}
+    ${yo.rol === 'maestro' ? `<button type="button" data-acc="pedir" data-i="${i}">Pedir algo para este</button>` : ''}</div>`;
+}
+function vOdt() {
+  const P = T.piezas || [], hoy = T.hoy;
+  if (!P.length) return '<div class="msg">No hay trabajo en cola por ahora.</div>';
+  let h = '', ultimo;
+  P.forEach((x, i) => {
+    const dia = x.fecha_taller || null;
+    if (dia !== ultimo) { ultimo = dia; h += `<div class="dia${dia && dia < hoy ? ' rojo' : ''}">${dia ? (dia < hoy ? 'Atrasado · tope ' : dia === hoy ? 'Hoy · ' : 'Tope ') + fechaLarga(dia) : 'Sin fecha tope (al final)'}</div>`; }
+    h += tarjeta(x, i);
+  });
+  return h;
+}
+function vTareas() {
+  const L = T.tareas || [];
+  if (!L.length) return '<div class="msg">No tienes tareas. Harold o Alexis te las dejan aquí.</div>';
+  return L.map((t) => `<article class="card"><div class="sup"><span>${esc(t.para)}</span><span>${t.hecha_en ? '<span class="estado ok">Hecha</span>' : t.fecha <= T.hoy ? '<b>Para hoy</b>' : 'Para el ' + esc(fechaLarga(t.fecha))}</span></div>
+      <h2>${esc(t.titulo)}</h2>${t.detalle ? `<div class="dat" style="white-space:pre-wrap">${esc(t.detalle)}</div>` : ''}
+      ${t.hecha_en ? `<div class="empezado">✓ ${t.hecha_por ? esc(t.hecha_por) + ' · ' : ''}${esc(diaHora(t.hecha_en))}</div>` : yo.rol === 'maestro' ? `<div class="acc"><button type="button" class="ya" data-acc="tarea" data-id="${t.id}">Listo, la hice</button></div>` : ''}</article>`).join('');
+}
+function vPedidos() {
+  const L = T.solicitudes || [];
+  let h = yo.rol === 'maestro' ? '<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>' : '';
+  if (!L.length) return h + '<div class="msg">No hay nada pedido en las últimas 2 semanas.</div>';
+  return h + L.map((s) => `<article class="card"><div class="sup"><span>${esc(s.quien)} · ${esc(diaHora(s.creada_en))}</span><span>${s.estado === 'Pedida' ? '<span class="estado">Le llegó a Alexis</span>' : s.estado === 'Resuelta' ? '<span class="estado ok">Resuelto</span>' : '<span class="estado gris">Anulado</span>'}</span></div>
+      <h2>${esc(s.que)}${s.cantidad ? ' <span class="chip">' + esc(s.cantidad) + '</span>' : ''}</h2>
+      <div class="dat">Para el <b>${esc(fechaLarga(s.para_cuando))}</b>${s.pedido ? ' · ' + esc(s.pedido) + ' ' + esc(s.cliente) : ''}</div>
+      ${s.nota ? `<div class="gris">${esc(s.nota)}</div>` : ''}
+      ${s.estado === 'Resuelta' ? `<div class="ind">${esc(s.resuelta_por || 'Alexis')}: ${esc(s.respuesta || 'resuelto')}</div>` : ''}
+      ${s.estado === 'Pedida' && yo.rol === 'maestro' ? `<div class="acc"><button type="button" data-acc="anular" data-id="${s.id}">Ya no lo necesito</button></div>` : ''}</article>`).join('');
+}
+function vEntregados() {
+  const L = T.entregados.lista || [];
+  if (!L.length) return '<div class="msg">Todavía no se entrega nada este mes.</div>';
+  return `<h3 class="sec">${L.length} entregado${L.length === 1 ? '' : 's'} en ${MESL[Number(T.mes) - 1]}</h3>` + L.map((e) => `<div class="fila"><span><b>${esc(e.numero)}</b> · ${esc(e.cliente)}</span><span class="gris">${esc(fechaCorta(e.entregado))}</span></div>`).join('');
+}
+function vActividad() {
+  const L = T.actividad || [];
+  if (!L.length) return '<div class="msg">Todavía no hay movimientos de los maestros.</div>';
+  return L.map((a) => `<div class="fila"><span><b>${esc(a.quien)}</b> ${esc(a.accion)}${a.pedido ? ' · ' + esc(a.pedido) : ''}<small>${esc(a.detalle || '')}</small></span><span class="gris">${esc(diaHora(a.en))}</span></div>`).join('');
+}
+
+// ---------- formularios ----------
+function capa(titulo, cuerpo) {
+  const c = document.createElement('div'); c.className = 'capa';
+  c.innerHTML = `<div class="cab"><h2>${esc(titulo)}</h2><button type="button" data-x>Cerrar</button></div>${cuerpo}`;
+  document.body.append(c); history.pushState({ capa: 1 }, '');
+  c.querySelector('[data-x]').onclick = () => history.back();
+  return c;
+}
+const RAPIDOS = ['Fresa', 'Broca', 'Tornillos', 'Tapacanto', 'Bisagras', 'Correderas', 'Cola', 'Lija', 'Material que faltó'];
+function formPedir(pedidoId = null) {
+  const peds = pedidosOdt();
+  const c = capa('Pedir algo que falta', `<form autocomplete="off">
+    <label>¿Qué necesitas?</label>
+    <div class="rapidos">${RAPIDOS.map((r) => `<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+    <input name="que" required placeholder="Ej: fresa recta de 6 mm" style="margin-top:10px">
+    <label>¿Cuánto?</label><input name="cantidad" placeholder="Ej: 2, una caja, 3 metros">
+    <label>¿Para cuándo lo necesitas?</label>
+    <div class="rapidos" data-g="fecha"><button type="button" data-d="0">Hoy</button><button type="button" data-d="1">Mañana</button><button type="button" data-d="2">En 2 días</button><button type="button" data-d="7">En una semana</button></div>
+    <input name="para" type="date" required min="${iso(0)}" value="${iso(1)}" style="margin-top:10px">
+    <label>¿Para qué trabajo?</label>
+    <select name="pedido"><option value="">Para el taller en general</option>${peds.map(([id, t]) => `<option value="${id}" ${String(id) === String(pedidoId) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    <label>Algo más (opcional)</label><textarea name="nota" placeholder="Ej: se quebró la que había, marca, medida"></textarea>
+    <button class="enviar" type="submit">Enviar a Alexis</button>
+    <p class="nota">Le llega a Alexis como tarea de hoy. Cuando lo resuelva, lo ves aquí en «Lo que pedí».</p>
+  </form>`);
+  const f = c.querySelector('form');
+  f.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { const v = b.dataset.r; f.que.value = v === 'Material que faltó' ? 'Material que faltó: ' : v + ' '; f.que.focus(); });
+  f.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { f.para.value = iso(Number(b.dataset.d)); f.querySelectorAll('[data-d]').forEach((x) => x.classList.toggle('on', x === b)); });
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const btn = f.querySelector('.enviar'); btn.disabled = true; btn.textContent = 'Enviando…';
+    const { data, error } = await sb.rpc('maestro_solicitar', { p_que: f.que.value, p_cantidad: f.cantidad.value, p_para_cuando: f.para.value, p_pedido: f.pedido.value ? Number(f.pedido.value) : null, p_nota: f.nota.value });
+    if (error) { btn.disabled = false; btn.textContent = 'Enviar a Alexis'; return toast(error.message, 5000); }
+    history.back(); toast('Listo. Le llegó a ' + (data && data.para ? data.para : 'Alexis') + '.'); await cargar();
+  };
+}
+function formAviso() {
+  const c = capa('Mensaje al equipo', `<form autocomplete="off">
+    <label>Mensaje</label><textarea name="texto" required placeholder="Ej: el sábado 20 se trabaja medio día"></textarea>
+    <label>Para</label><select name="area"><option value="${esc(T.area)}">${esc(nombreArea(T.area))}</option><option value="">Todos los talleres</option></select>
+    <label>Se muestra hasta</label><input name="hasta" type="date" value="${iso(7)}" min="${iso(0)}">
+    <button class="enviar" type="submit">Publicar mensaje</button>
+    <p class="nota">Sale arriba en el tablero de cada maestro hasta esa fecha.</p></form>`);
+  const f = c.querySelector('form');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await sb.rpc('aviso_taller_guardar', { p_texto: f.texto.value, p_area: f.area.value, p_hasta: f.hasta.value || null, p_id: null });
+    if (error) return toast(error.message, 5000);
+    history.back(); toast('Mensaje publicado'); await cargar();
+  };
+}
+
+// ---------- clics ----------
+$('#vista').onclick = async (e) => {
+  const irA = e.target.closest('[data-ir]');
+  if (irA) { const v = irA.dataset.ir; if (v === 'pedir') return formPedir(); if (v === 'aviso') return formAviso(); return ir(v); }
   const b = e.target.closest('button[data-acc]');
-  if (b) { e.stopPropagation(); const x = datos.piezas[Number(b.dataset.i)]; if (b.dataset.acc === 'planos') verPlanos(x); else ver3d(x); return; }
-  const c = e.target.closest('.card'); if (!c) return;
-  const det = c.querySelector('.det'), x = datos.piezas[Number(c.dataset.i)];
-  if (!det.classList.contains('oculto')) { det.classList.add('oculto'); return; }
-  det.innerHTML = `${x.descripcion && x.descripcion.trim() !== nombrePieza(x) ? `<p class="gris" style="margin:10px 0 0">${esc(x.descripcion)}</p>` : ''}
-    <div class="acc">${x.planos ? `<button type="button" data-acc="planos" data-i="${c.dataset.i}">Planos y cortes (${x.planos})</button>` : '<span class="gris">Este pedido no tiene planos cargados.</span>'}
-    ${x.modelo3d ? `<button type="button" class="p3d" data-acc="3d" data-i="${c.dataset.i}">Ver 3D</button>` : ''}</div>`;
-  det.classList.remove('oculto');
+  if (b) {
+    e.stopPropagation();
+    const acc = b.dataset.acc, x = b.dataset.i != null ? T.piezas[Number(b.dataset.i)] : null;
+    if (acc === 'planos') return verPlanos(x);
+    if (acc === '3d') return ver3d(x);
+    if (acc === 'pedir') return formPedir(x.pedido_id);
+    if (acc === 'empece') {
+      if (!confirm(`¿Empezaste ${nombrePieza(x)} de ${x.numero}?`)) return;
+      b.disabled = true; const { error } = await sb.rpc('maestro_iniciar', { p_linea: x.id });
+      if (error) { b.disabled = false; return toast(error.message, 5000); }
+      toast('Anotado: empezaste ' + nombrePieza(x)); return cargar();
+    }
+    if (acc === 'tarea') {
+      b.disabled = true; const { error } = await sb.rpc('maestro_tarea_marcar', { p_id: Number(b.dataset.id), p_hecha: true });
+      if (error) { b.disabled = false; return toast(error.message, 5000); }
+      toast('Tarea lista. Gracias'); return cargar();
+    }
+    if (acc === 'anular') {
+      if (!confirm('¿Ya no lo necesitas? Se le avisa a Alexis.')) return;
+      const { error } = await sb.rpc('solicitud_taller_anular', { p_id: Number(b.dataset.id) });
+      if (error) return toast(error.message, 5000);
+      toast('Listo, anulado'); return cargar();
+    }
+    return;
+  }
+  const c = e.target.closest('.card.toca'); if (!c) return;
+  const det = c.querySelector('.det'), i = Number(c.dataset.i);
+  det.innerHTML = det.innerHTML.trim() ? '' : detalle(T.piezas[i], i);
 };
 
 // ---------- planos: el PDF se dibuja como imágenes (el celular no abre PDF dentro de la página) ----------
@@ -150,22 +358,24 @@ async function cargarPdfJs() {
 let urls = [];
 async function verPlanos(x) {
   const { data: docs, error } = await sb.from('documento').select('nombre,tipo,storage_path,url').eq('pedido_id', x.pedido_id).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D']).order('subido_en');
-  if (error || !(docs || []).length) return alert(error ? error.message : 'Este pedido no tiene planos cargados');
+  if (error || !(docs || []).length) return toast(error ? error.message : 'Este pedido no tiene planos cargados');
+  registrar('vio planos', x.pedido_id, x.id);
   const v = document.createElement('div'); v.id = 'planos';
-  v.innerHTML = `<div class="barra"><select aria-label="Plano">${docs.map((d, i) => `<option value="${i}">${esc(d.nombre)}</option>`).join('')}</select><button type="button" data-x>Cerrar</button></div><div class="hojas"><div class="msg">Preparando el plano…</div></div>`;
+  v.innerHTML = `<div class="barra"><select aria-label="Plano">${docs.map((d, i) => `<option value="${i}">${esc(d.nombre)}</option>`).join('')}</select><button type="button" class="p" data-imp>Imprimir</button><button type="button" data-x>Cerrar</button></div><div class="hojas"><div class="msg">Preparando el plano…</div></div>`;
   document.body.append(v); history.pushState({ capa: 'planos' }, '');
   v.querySelector('[data-x]').onclick = () => history.back();
   const sel = v.querySelector('select'), hojas = v.querySelector('.hojas');
-  let turno = 0;
+  let turno = 0, listo = false;
+  v.querySelector('[data-imp]').onclick = () => { if (!listo) return toast('Espera a que cargue el plano'); registrar('imprimió planos', x.pedido_id, x.id); window.print(); };
   async function mostrar(i) {
-    const mio = ++turno, d = docs[i]; hojas.innerHTML = '<div class="msg">Preparando el plano…</div>';
+    const mio = ++turno, d = docs[i]; listo = false; hojas.innerHTML = '<div class="msg">Preparando el plano…</div>';
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     try {
       let blob;
       if (d.storage_path) { const r = await sb.storage.from('documentos').download(d.storage_path); if (r.error) throw r.error; blob = r.data; }
       else blob = await (await fetch(d.url)).blob();
       if (mio !== turno) return;
-      if (!/pdf/i.test(blob.type) && !/\.pdf$/i.test(d.storage_path || d.url || '')) { const u = URL.createObjectURL(blob); urls.push(u); hojas.innerHTML = `<img src="${u}" alt="${esc(d.nombre)}">`; return; }
+      if (!/pdf/i.test(blob.type) && !/\.pdf$/i.test(d.storage_path || d.url || '')) { const u = URL.createObjectURL(blob); urls.push(u); hojas.innerHTML = `<img src="${u}" alt="${esc(d.nombre)}">`; listo = true; return; }
       const lib = await cargarPdfJs(), pdf = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;
       hojas.innerHTML = '';
       for (let n = 1; n <= pdf.numPages; n++) {
@@ -177,6 +387,7 @@ async function verPlanos(x) {
         const u = URL.createObjectURL(b); urls.push(u);
         hojas.insertAdjacentHTML('beforeend', `<img src="${u}" alt="Hoja ${n}">`);
       }
+      listo = true;
     } catch (e) { if (mio === turno) hojas.innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; }
   }
   sel.onchange = () => mostrar(Number(sel.value));
@@ -184,26 +395,32 @@ async function verPlanos(x) {
 }
 // ---------- 3D: el mismo visor de la app ----------
 function ver3d(x) {
+  registrar('vio 3D', x.pedido_id, x.id);
   const v = document.createElement('div'); v.id = 'v3d';
   v.innerHTML = `<iframe src="visor3d.html?p=${Number(x.pedido_id)}&v=${Date.now()}#t=${encodeURIComponent(x.numero + ' · ' + x.cliente)}" title="Vista 3D" allow="fullscreen"></iframe>`;
   document.body.append(v); history.pushState({ capa: 'v3d' }, '');
 }
 window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data && ev.data.visor3d === 'cerrar') history.back(); });
-// el botón atrás de Android cierra el plano o el 3D en vez de salir de la app
-window.addEventListener('popstate', () => { for (const id of ['v3d', 'planos']) { const el = document.getElementById(id); if (el) { el.remove(); if (id === 'planos') { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; } } } });
+// el botón atrás de Android cierra la capa abierta (plano, 3D o formulario); si no hay, vuelve al inicio del tablero
+window.addEventListener('popstate', () => {
+  for (const sel of ['#v3d', '#planos', '.capa']) { const el = document.querySelector(sel); if (el) { el.remove(); if (sel === '#planos') { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; } return; } }
+  if (vista !== 'inicio') ir('inicio', false);
+});
 
+$('#volver').onclick = () => history.back();
 $('#recargar').onclick = () => cargar();
 $('#salir').onclick = async () => { await sb.auth.signOut(); location.href = './'; };
-$('#area').onchange = () => cargar();
+$('#area').onchange = () => { ir('inicio', false); cargar(); };
 
 (async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { location.replace('./'); return; }   // entra por la app de siempre; el maestro vuelve aquí solo
   const r = await sb.rpc('mi_perfil', {}); yo = r.data;
   if (!yo || yo.requiere_2fa) { location.replace('./'); return; }
-  if (yo.rol !== 'maestro') { const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Carpintería'; }
+  if (yo.rol !== 'maestro') { const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Armado muebles'; }
   await cargar();
-})().catch((e) => { $('#lista').innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; });
+  registrar('abrió el tablero');
+})().catch((e) => { $('#vista').innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; });
 }
 </script>
 </body>
