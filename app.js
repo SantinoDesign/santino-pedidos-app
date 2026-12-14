@@ -379,24 +379,28 @@ async function iniciar() {
   vehContarAlertas();   // número rojo en la pestaña Otros (documentos de vehículos vencidos o por vencer)
   tarContarPendientes();   // y tareas del día sin hacer (tareas.js, 16-nov-2026)
 }
+/* Maestros entran solo con su nombre de usuario (Harold, 13-dic-2026: «Alex», «Amador», sin correo): la app le agrega el dominio
+   interno del taller, que no tiene buzón. Su perfil de maestro nace solo al crear el usuario (migración 0129). */
+const correoDeUsuario = (v) => { v = String(v || '').trim(); return v.includes('@') ? v : v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '') + '@taller.santinodesign.cl'; };
 function pantallaLogin() {
   document.body.classList.remove('tablet');
   app.innerHTML = `<form class="login" id="f-login">
     <img src="logo.png" alt="Santino Design" class="logo-login"><h1 style="font-size:16px;color:var(--gris-2);font-weight:600">Pedidos</h1>
-    <div style="font-size:13px;color:var(--gris-2)">Pedidos reales de Santino Design (desde el 12-oct-2026). Entra con tu correo y clave.</div>
-    <label>Correo <input type="email" name="email" required autocomplete="username"></label>
+    <div style="font-size:13px;color:var(--gris-2)">Pedidos reales de Santino Design (desde el 12-oct-2026). Entra con tu correo o tu usuario y tu clave.</div>
+    <label>Correo o usuario <input type="text" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
     <label>Clave <input type="password" name="password" required autocomplete="current-password"></label>
     <button class="btn primario" type="submit">Entrar</button>
     <button class="btn" type="button" id="olvide">Olvidé mi clave (te llega un correo)</button>
   </form>`;
   $('#f-login').onsubmit = async ev => {
     ev.preventDefault(); const f = new FormData(ev.target);
-    const { error } = await sb.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
+    const { error } = await sb.auth.signInWithPassword({ email: correoDeUsuario(f.get('email')), password: f.get('password') });
     if (error) return aviso('No se pudo entrar: ' + errorDe(error), true);
     iniciar();
   };
   $('#olvide').onclick = async () => {
     const email = $('#f-login [name=email]').value; if (!email) return aviso('Escribe tu correo primero', true);
+    if (!email.includes('@')) return aviso('Los usuarios del taller no tienen correo: pídele a Harold que te cambie la clave', true);
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '#/clave' });
     aviso(error ? errorDe(error) : 'Correo enviado. Revisa tu bandeja (máximo 2 por hora en el plan gratis).', !!error);
   };
