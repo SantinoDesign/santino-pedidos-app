@@ -57,6 +57,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 #leyenda div{display:flex;align-items:center;gap:10px;margin:4px 0}
 #leyenda i{flex:none;width:34px;height:24px;border:1px solid #888;border-radius:4px;background-size:120px 120px;background-blend-mode:multiply}
 #leyenda b{display:block;margin-bottom:4px}
+/* Vista del espacio (Harold, 13-dic-2026): muros, puntos (enchufes, agua, gas) y medidas, con el mueble apagable */
+#etiq{position:absolute;inset:0;pointer-events:none;z-index:1}
+.et{font:700 16px/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#161616;border:2px solid #474747;border-radius:8px;padding:2px 7px;white-space:nowrap}
+.et.pt{border-color:var(--c,#e8742c)}
+.et.pt i{font-style:normal;display:inline-block;min-width:22px;text-align:center;background:var(--c,#e8742c);color:#fff;border-radius:5px;margin-right:5px}
+#espacio{position:absolute;left:12px;bottom:12px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;z-index:2;max-height:calc(100% - 24px);max-width:min(460px,calc(100% - 24px));overflow:auto;font-size:16px}
+#espacio summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
+#espacio details[open] summary{margin-bottom:4px}
+#espacio div{margin:5px 0;line-height:1.3}
+#espacio i{font-style:normal;display:inline-block;min-width:24px;text-align:center;color:#fff;border-radius:5px;margin-right:6px;font-weight:700}
+#espacio small{color:var(--gris);font-size:15px}
 @media (max-width:700px){
   #mods,#muebles{display:none}
   .sel{display:block}
@@ -88,6 +99,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 <main id="view"><div id="msg">Cargando el 3D…</div>
   <div id="info" role="status"></div>
   <div id="leyenda" class="oculto" role="note"></div>
+  <div id="espacio" class="oculto" role="note"></div>
   <div id="hint">Un dedo gira · dos dedos zoom y mover<br>Toca una pieza: medida · puertas y cajones se abren al tocarlos</div>
 </main>
 <footer id="ctl">
@@ -95,6 +107,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
   <div class="g"><span style="font-size:16px;color:var(--gris)">Zoom</span><button class="pm" data-z="1.3" aria-label="Alejar">−</button><button class="pm" data-z="0.77" aria-label="Acercar">+</button></div>
   <div class="g"><button data-v="frente">Frente</button><button data-v="iso">3D</button><button data-v="atras">Atrás</button><button data-v="arriba">Arriba</button></div>
   <div class="g"><button id="puertas" class="oculto" aria-pressed="false">Abrir puertas</button><button id="cajones" class="oculto" aria-pressed="false">Sacar cajones</button></div>
+  <div class="g oculto" id="gEsp"><button id="esp" aria-pressed="false">Espacio</button><button id="mue" class="oculto" aria-pressed="false">Ocultar mueble</button></div>
   <button id="mats" aria-pressed="false">Materiales</button>
   <button id="centrar" class="fuerte">Centrar</button>
 </footer>
@@ -102,6 +115,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view'), qs = new URLSearchParams(location.search);
@@ -146,6 +160,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, 1, 10, 80000);
 scene.add(new THREE.HemisphereLight(0xffffff, 0xbbbbbb, 2.2));
 const sol = new THREE.DirectionalLight(0xffffff, 1.2); sol.position.set(1, 2, 1.5); scene.add(sol);
+const etiq = new CSS2DRenderer(); etiq.domElement.id = 'etiq';
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.12;
 controls.zoomToCursor = true;          // el zoom va hacia donde están los dedos o el mouse
@@ -376,11 +391,90 @@ function armarMueble(doc, bisagras) {
     if (juntos[0] === m) m.off.y += Emod * 0.8;
   }
   for (const m of modulos) for (const o of m.piezas) o.offMod.copy(m.off);
-  return { nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
+  const esp = armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo);
+  return { esp, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
 }
 
+// ---------- espacio: el nicho o los muros, los puntos (enchufes, agua, gas) y las medidas (Harold, 13-dic-2026) ----------
+// En el JSON: "espacio": { nombre, origen:{x,z}, hueco:[6], muros:[{nombre,b|poly}], puntos:[{tipo,nombre,p:[x,y,z],estimado}], cotas:[{de,a,texto}], notas:[] }
+// mismas coordenadas que las piezas (mm): x a la derecha, y hacia el muro de fondo, z hacia arriba. Sin «puntos», toma las piezas
+// de referencia que se llaman Enchufe, Agua, Gas o Desagüe. Sin «hueco», muestra las medidas totales del mueble.
+const COLOR_P = { enchufe: '#e8742c', agua: '#0081a6', gas: '#c99a06', desague: '#6b4f3a', interruptor: '#474747', otro: '#777777' };
+const TIPO_P = [['enchufe', /enchufe/i], ['agua', /agua|ca[ñn]er[ií]a/i], ['gas', /\bgas\b/i], ['desague', /desag[uü]e/i], ['interruptor', /interruptor/i]];
+const mMuro = new THREE.MeshLambertMaterial({ color: 0xc9ced2, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+const lMuro = new THREE.LineBasicMaterial({ color: 0x6d7378 });
+const lCota = new THREE.LineBasicMaterial({ color: 0x161616 });
+const mm = (n) => String(Math.round(n));
+function etiqueta(html, cls, pos) {
+  const d = document.createElement('div'); d.className = 'et ' + (cls || ''); d.innerHTML = html;
+  const o = new CSS2DObject(d); o.position.copy(pos); o.center.set(0.5, 0.5); return o;
+}
+function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
+  const ES = D.espacio && typeof D.espacio === 'object' ? D.espacio : {};
+  const g = new THREE.Group(); g.visible = false; grupo.add(g);
+  const etiquetas = [], caja = new THREE.Box3();
+  const num = (a) => Array.isArray(a) && a.every((v) => typeof v === 'number');
+  const pt = (a) => { const v = mundo(...a); caja.expandByPoint(v); return v; };
+  for (const m of ES.muros || []) {
+    if (!num(m.b) || m.b.length !== 6) continue;
+    const geo = geometria(m), malla = new THREE.Mesh(geo, mMuro);
+    malla.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), lMuro));
+    malla.position.copy(pt([(m.b[0] + m.b[3]) / 2, (m.b[1] + m.b[4]) / 2, (m.b[2] + m.b[5]) / 2]));
+    pt(m.b.slice(0, 3)); pt(m.b.slice(3)); g.add(malla);
+  }
+  function cota(a, b, texto, sep) {
+    const A = pt(a), B = pt(b), dir = B.clone().sub(A), largo = dir.length(); if (largo < 1) return;
+    dir.normalize();
+    const n = Math.abs(dir.y) > 0.7 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const t = 35, pts = [A, B, A.clone().addScaledVector(n, -t), A.clone().addScaledVector(n, t), B.clone().addScaledVector(n, -t), B.clone().addScaledVector(n, t)];
+    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lCota));
+    const e = etiqueta(escHtml(texto || mm(largo)), '', A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, sep || 0)); g.add(e); etiquetas.push(e);
+  }
+  const lineas = [];
+  const h = num(ES.hueco) && ES.hueco.length === 6 ? ES.hueco : null;
+  const [x0, y0, z0, x1, y1, z1] = h || [lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]];
+  const yf = y0 - 150;   // las cotas van en el suelo, delante del mueble
+  cota([x0, yf, z0], [x1, yf, z0], null);
+  cota([x0, yf, z0], [x0, yf, z1], null);
+  cota([x1, y0, z0], [x1, y1, z0], null);
+  if (h) {
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0)), new THREE.LineDashedMaterial({ color: 0x474747, dashSize: 30, gapSize: 18 }));
+    e.position.copy(pt([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])); e.computeLineDistances(); g.add(e);
+  }
+  lineas.push(`${h ? 'Espacio' : 'Mueble'}: ancho ${mm(x1 - x0)} · alto ${mm(z1 - z0)} · fondo ${mm(y1 - y0)} mm`);
+  for (const c of ES.cotas || []) if (num(c.de) && num(c.a)) { cota(c.de, c.a, c.texto, 60); if (c.texto) lineas.push(String(c.texto)); }
+  // puntos
+  let puntos = (ES.puntos || []).filter((x) => num(x.p) && x.p.length === 3);
+  if (!puntos.length) puntos = P.filter((p) => (esRefMat(p.mat) || /referencia/i.test(p.pieza)) && !/cara de adentro|interior/i.test(p.pieza)).map((p) => {
+    const t = TIPO_P.find(([, r]) => r.test(p.pieza)); if (!t) return null;
+    return { tipo: t[0], nombre: p.pieza.replace(/\s*\(.*$/, '').trim(), p: [(p.b[0] + p.b[3]) / 2, Math.max(p.b[1], p.b[4]), (p.b[2] + p.b[5]) / 2], nota: (p.pieza.match(/\(([^)]*)\)/) || [])[1] };
+  }).filter(Boolean);
+  const ox = num([ES.origen?.x]) ? ES.origen.x : (h ? x0 : lo[0]), oz = num([ES.origen?.z]) ? ES.origen.z : 0;
+  const desde = num([ES.origen?.x]) || h ? 'del muro izquierdo' : 'del lado izquierdo del mueble';
+  const items = [];
+  puntos.forEach((q, i) => {
+    const c = COLOR_P[q.tipo] || COLOR_P.otro, P0 = pt(q.p);
+    const bola = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 14), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.35 }));
+    bola.position.copy(P0); g.add(bola);
+    const suelo = pt([q.p[0], q.p[1], oz]);
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([P0, suelo]), new THREE.LineDashedMaterial({ color: c, dashSize: 25, gapSize: 15 }));
+    l.computeLineDistances(); g.add(l);
+    const alto = mm(q.p[2] - oz), izq = mm(q.p[0] - ox), est = q.estimado ? ' (estimada)' : '';
+    const e = etiqueta(`<i>${i + 1}</i>alto ${alto}${est} · ${izq} izq.`, 'pt', P0.clone().add(new THREE.Vector3(55, 0, 0)));
+    e.center.set(0, 0.5); e.element.style.setProperty('--c', c); g.add(e); etiquetas.push(e);
+    items.push(`<div><i style="background:${c}">${i + 1}</i>${escHtml(q.nombre || q.tipo)}: <b style="display:inline">${alto} mm</b> desde el suelo${est}, <b style="display:inline">${izq} mm</b> ${desde}${q.nota ? `<br><small>${escHtml(q.nota)}</small>` : ''}${q.estimado ? '<br><small>Confirmar en obra antes de perforar</small>' : ''}</div>`);
+  });
+  const notas = (ES.notas || []).map((t) => `<div>· ${escHtml(t)}</div>`);
+  const html = `<details${innerWidth >= 700 ? ' open' : ''}><summary>${escHtml(ES.nombre || 'Espacio')} · medidas</summary>` + lineas.map((t) => `<div>${escHtml(t)}</div>`).join('') + items.join('') + notas.join('') + '</details>';
+  const hay = !!(ES.muros?.length || h || puntos.length || ES.cotas?.length);
+  for (const e of etiquetas) e.visible = false;
+  return { g, etiquetas, caja, html, hay };
+}
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 // ---------- estado y vista ----------
-let M = null, muebles = [], actual = 'todo', vista = 'iso', k = 0, sola = null, tocada = null, kAnim = null;
+let M = null, muebles = [], actual = 'todo', vista = 'iso', k = 0, sola = null, tocada = null, kAnim = null, verEsp = false, verMue = true;
+const espVisible = () => !!(M && verEsp && M.esp.hay && actual === 'todo' && !sola && k < 0.03);
 const enVista = () => sola ? [sola] : actual === 'todo' ? M.todas : M.modulos.find((m) => m.id === actual).piezas;
 const qTmp = new THREE.Quaternion();
 function pos(o, kk) {
@@ -397,11 +491,12 @@ const separaPiezas = (kk) => !sola && (actual === 'todo' ? kk > 0.53 : kk > 0.03
 function colocar() {
   const ver = new Set(enVista());
   for (const o of M.todas) {
-    o.malla.visible = ver.has(o) && !(o.ref && separaPiezas(k));
+    o.malla.visible = (verMue || !verEsp) && ver.has(o) && !(o.ref && separaPiezas(k));
     if (!o.malla.visible) continue;
     o.malla.position.copy(pos(o, k));
     if (o.puerta && !sola) o.malla.quaternion.setFromAxisAngle(o.puerta.eje, o.puerta.ang * o.abre); else o.malla.quaternion.identity();
   }
+  pintarEspacio();
   seguir();
 }
 function pintar() { for (const o of M.todas) o.malla.material = o === tocada && !o.fantasma ? mTocada : o.mat0; }
@@ -414,8 +509,9 @@ selM.onchange = () => elegirMueble(Number(selM.value), true);
 selMod.onchange = () => abrir(selMod.value, true);
 const escH = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function elegirMueble(i, animar) {
-  if (M) M.grupo.visible = false;
+  if (M) { M.grupo.visible = false; M.esp.g.visible = false; for (const e of M.esp.etiquetas) e.visible = false; }
   M = muebles[i] || muebles[0]; M.grupo.visible = true;
+  $('#gEsp').classList.toggle('oculto', !M.esp.hay); if (!M.esp.hay) verEsp = false;
   for (const b of navM.children) b.setAttribute('aria-pressed', Number(b.dataset.i) === muebles.indexOf(M));
   navMod.innerHTML = [`<button data-id="todo">Todo</button>`, ...M.modulos.filter((m) => !m.soloRef).map((m) => `<button data-id="${m.id}" title="${m.id}">${m.corto.replace(/</g, '&lt;')}</button>`)].join('');
   selMod.innerHTML = [`<option value="todo">Todo el mueble</option>`, ...M.modulos.filter((m) => !m.soloRef).map((m) => `<option value="${m.id}">${escH(m.id + ' · ' + m.corto)}</option>`)].join('');
@@ -448,7 +544,23 @@ function pintarLeyenda() {
     return `<div><i style="background-color:${c};${t ? `background-image:url(${textura(t).userData.url})` : ''}"></i>${escH(M.NOMBRE[m] || m)}${/^tablero/.test(m) && M.tablero ? ' · ' + escH(M.tablero) : ''}</div>`;
   }).join('');
 }
-$('#mats').onclick = () => { const l = $('#leyenda'), ver = l.classList.toggle('oculto') === false; $('#mats').setAttribute('aria-pressed', ver); };
+$('#mats').onclick = () => { const l = $('#leyenda'), ver = l.classList.toggle('oculto') === false; $('#mats').setAttribute('aria-pressed', ver); if (ver && verEsp) { verEsp = false; colocar(); } };
+
+// ---------- espacio: botones y panel ----------
+function pintarEspacio() {
+  if (!M) return;
+  const ver = espVisible();
+  M.esp.g.visible = ver; for (const e of M.esp.etiquetas) e.visible = ver;
+  const p = $('#espacio'); p.classList.toggle('oculto', !ver); if (ver && !p.innerHTML) p.innerHTML = M.esp.html;
+  $('#esp').setAttribute('aria-pressed', verEsp); $('#mue').classList.toggle('oculto', !verEsp);
+  $('#mue').textContent = verMue ? 'Ocultar mueble' : 'Mostrar mueble'; $('#mue').setAttribute('aria-pressed', !verMue);
+}
+$('#esp').onclick = () => {
+  verEsp = !verEsp; verMue = true; $('#espacio').innerHTML = '';
+  if (verEsp) { $('#leyenda').classList.add('oculto'); $('#mats').setAttribute('aria-pressed', false); if (actual !== 'todo' || sola || k > 0) { abrir('todo', false); return encuadrar('frente', true); } }
+  colocar(); encuadrar(verEsp ? 'frente' : vista, true);
+};
+$('#mue').onclick = () => { verMue = !verMue; tocada = null; mostrarInfo(null); pintar(); colocar(); };
 
 // ---------- puertas y cajones ----------
 function botonesAbrir() {
@@ -469,6 +581,7 @@ let cam = null, enfocado = true;
 function marco(kk) {
   const bx = new THREE.Box3();
   for (const o of enVista()) { if (o.ref && separaPiezas(kk)) continue; const q = pos(o, kk); bx.expandByPoint(q.clone().addScalar(o.r * 0.6)).expandByPoint(q.clone().addScalar(-o.r * 0.6)); }
+  if (espVisible() && !M.esp.caja.isEmpty()) bx.union(M.esp.caja);
   const centro = bx.getCenter(new THREE.Vector3()), r = Math.max(150, bx.getSize(new THREE.Vector3()).length() / 2);
   const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * camera.aspect);
   return { centro, dist: (r / Math.sin(Math.min(vf, hf))) * 0.85 };
@@ -547,7 +660,7 @@ function mostrarInfo(o) {
 
 const ro = new ResizeObserver(() => {
   const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); etiq.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (M && !cam) encuadrar(vista, false, kAnim ? kAnim.a : k);
 });
 const suave = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -570,6 +683,7 @@ function cuadro(now) {
   }
   controls.update();
   renderer.render(scene, camera);
+  etiq.render(scene, camera);
   requestAnimationFrame(cuadro);
 }
 
@@ -587,12 +701,13 @@ try {
   selM.innerHTML = muebles.map((m, i) => `<option value="${i}">${escH(m.nombre)}</option>`).join(''); selM.classList.toggle('vacio', muebles.length < 2);
   if (window.MODELO_3D) $('#cerrar').classList.add('oculto');   // versión suelta: no hay app a la que volver
   $('#msg')?.remove();
-  view.prepend(renderer.domElement);
+  view.prepend(renderer.domElement); renderer.domElement.after(etiq.domElement);
   ro.observe(view);
   vista = VISTA[qs.get('vista')] ? qs.get('vista') : 'iso';
   elegirMueble(Math.max(0, Number(qs.get('m') || 0)), false);
   if (qs.get('puertas') === '1') $('#puertas').click();
   if (qs.get('cajones') === '1') $('#cajones').click();
+  if (qs.get('espacio') === '1' && M.esp.hay) { $('#esp').click(); if (qs.get('mueble') === '0') $('#mue').click(); }
   requestAnimationFrame(cuadro);
   window.visor3dListo = true;
 } catch (e) {
