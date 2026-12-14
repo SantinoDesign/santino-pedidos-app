@@ -59,18 +59,26 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 #leyenda b{display:block;margin-bottom:4px}
 /* Vista del espacio (Harold, 13-dic-2026): muros, puntos (enchufes, agua, gas) y medidas, con el mueble apagable */
 #etiq{position:absolute;inset:0;pointer-events:none;z-index:1}
-.et{font:700 16px/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#161616;border:2px solid #474747;border-radius:8px;padding:2px 7px;white-space:nowrap}
+.et{font:600 13px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:rgba(255,255,255,.9);color:#161616;border:1px solid #9a9a9a;border-radius:5px;padding:1px 5px;white-space:nowrap}
+@media (min-width:701px){.et{font-size:14px}}
 .et.pt{border-color:var(--c,#e8742c)}
-.et.pt.solo{padding:2px 3px}
-.et.pt.solo i{margin:0}
-.et.pt i{font-style:normal;display:inline-block;min-width:22px;text-align:center;background:var(--c,#e8742c);color:#fff;border-radius:5px;margin-right:5px}
-#espacio{position:absolute;left:12px;bottom:12px;max-height:min(55%,calc(100% - 24px))!important;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;z-index:2;max-height:calc(100% - 24px);max-width:min(380px,calc(100% - 24px));overflow:auto;font-size:16px}
+.et.pt{padding:0;border:0;background:none}
+.et.pt i{font-style:normal;display:inline-block;min-width:19px;line-height:19px;text-align:center;background:var(--c,#e8742c);color:#fff;border-radius:10px;font-size:12px;padding:0 3px}
+#espacio{position:absolute;left:8px;bottom:8px;max-height:min(55%,calc(100% - 16px))!important;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:4px 10px;z-index:2;max-height:calc(100% - 24px);max-width:min(380px,calc(100% - 24px));overflow:auto;font-size:16px}
 #espacio summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
 #espacio details[open] summary{margin-bottom:4px}
 #espacio div{margin:5px 0;line-height:1.3}
 #espacio i{font-style:normal;display:inline-block;min-width:24px;text-align:center;color:#fff;border-radius:5px;margin-right:6px;font-weight:700}
 #espacio small{color:var(--gris);font-size:15px}
+#botones{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;flex:1 1 auto}
 @media (max-width:700px){
+  #ctl{gap:6px;padding:6px 8px}
+  #botones{flex-wrap:nowrap;overflow-x:auto;gap:6px;width:100%;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}
+  #botones::-webkit-scrollbar{display:none}
+  #botones .g{flex-wrap:nowrap!important;flex:none;gap:6px}
+  #botones button{flex:none;white-space:nowrap}
+  #botones .zoom{display:none}
+  #info .med{font-size:22px}
   #mods,#muebles{display:none}
   .sel{display:block}
   #selMuebles.vacio{display:none}
@@ -106,12 +114,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 </main>
 <footer id="ctl">
   <div id="sep"><span>Separar</span><button class="pm" data-k="-0.1" aria-label="Juntar piezas">−</button><input id="k" type="range" min="0" max="100" value="0" aria-label="Separar piezas"><button class="pm" data-k="0.1" aria-label="Separar piezas">+</button></div>
-  <div class="g"><span style="font-size:16px;color:var(--gris)">Zoom</span><button class="pm" data-z="1.3" aria-label="Alejar">−</button><button class="pm" data-z="0.77" aria-label="Acercar">+</button></div>
-  <div class="g"><button data-v="frente">Frente</button><button data-v="iso">3D</button><button data-v="atras">Atrás</button><button data-v="arriba">Arriba</button></div>
+  <div id="botones">
+  <button id="med" aria-pressed="true">Medidas</button>
   <div class="g"><button id="puertas" class="oculto" aria-pressed="false">Abrir puertas</button><button id="cajones" class="oculto" aria-pressed="false">Sacar cajones</button></div>
   <div class="g oculto" id="gEsp"><button id="esp" aria-pressed="false">Espacio</button><button id="mue" class="oculto" aria-pressed="false">Ocultar mueble</button></div>
+  <div class="g"><button data-v="frente">Frente</button><button data-v="iso">3D</button><button data-v="atras">Atrás</button><button data-v="arriba">Arriba</button></div>
   <button id="mats" aria-pressed="false">Materiales</button>
   <button id="centrar" class="fuerte">Centrar</button>
+  <div class="g zoom"><span style="font-size:16px;color:var(--gris)">Zoom</span><button class="pm" data-z="1.3" aria-label="Alejar">−</button><button class="pm" data-z="0.77" aria-label="Acercar">+</button></div>
+  </div>
 </footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -394,7 +405,7 @@ function armarMueble(doc, bisagras) {
   }
   for (const m of modulos) for (const o of m.piezas) o.offMod.copy(m.off);
   const esp = armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo);
-  return { esp, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
+  return { esp, mundo, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
 }
 
 // ---------- espacio: el nicho o los muros, los puntos (enchufes, agua, gas) y las medidas (Harold, 13-dic-2026) ----------
@@ -414,6 +425,7 @@ function etiqueta(html, cls, pos) {
 function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
   const ES = D.espacio && typeof D.espacio === 'object' ? D.espacio : {};
   const g = new THREE.Group(); g.visible = false; grupo.add(g);
+  const gc = new THREE.Group(); g.add(gc);   // las cotas del espacio: se ocultan con «Medidas»
   const etiquetas = [], caja = new THREE.Box3();
   const num = (a) => Array.isArray(a) && a.every((v) => typeof v === 'number');
   const pt = (a) => { const v = mundo(...a); caja.expandByPoint(v); return v; };
@@ -429,8 +441,8 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
     dir.normalize();
     const n = Math.abs(dir.y) > 0.7 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     const t = 35, pts = [A, B, A.clone().addScaledVector(n, -t), A.clone().addScaledVector(n, t), B.clone().addScaledVector(n, -t), B.clone().addScaledVector(n, t)];
-    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lCota));
-    const e = etiqueta(escHtml(texto || mm(largo)), '', A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, sep || 0)); g.add(e); etiquetas.push(e);
+    gc.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lCota));
+    const e = etiqueta(escHtml(texto || mm(largo)), '', A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, sep || 0)); e.userData.cota = true; gc.add(e); etiquetas.push(e);
   }
   const lineas = [];
   const h = num(ES.hueco) && ES.hueco.length === 6 ? ES.hueco : null;
@@ -464,20 +476,20 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([P0, suelo]), new THREE.LineDashedMaterial({ color: c, dashSize: 25, gapSize: 15 }));
     l.computeLineDistances(); g.add(l);
     const alto = mm(q.p[2] - oz), izq = mm(q.p[0] - ox), est = q.estimado ? ' (estimada)' : '';
-    const e = etiqueta(q.tipo === 'otro' ? `<i>${i + 1}</i>` : `<i>${i + 1}</i>alto ${alto}${est} · ${izq} izq.`, 'pt' + (q.tipo === 'otro' ? ' solo' : ''), P0.clone().add(new THREE.Vector3(q.p[0] > (x0 + x1) / 2 ? -55 : 55, 0, 0)));
-    e.center.set(q.p[0] > (x0 + x1) / 2 ? 1 : 0, 0.5); e.element.style.setProperty('--c', c); g.add(e); etiquetas.push(e);
+    const e = etiqueta(`<i>${i + 1}</i>`, 'pt', P0.clone().add(new THREE.Vector3(0, 75, 0)));   // solo el número; el detalle va en «Puntos y medidas»
+    e.element.style.setProperty('--c', c); g.add(e); etiquetas.push(e);
     items.push(`<div><i style="background:${c}">${i + 1}</i>${escHtml(q.nombre || q.tipo)}: <b style="display:inline">${alto} mm</b> desde el suelo${est}, <b style="display:inline">${izq} mm</b> ${desde}${q.nota ? `<br><small>${escHtml(q.nota)}</small>` : ''}${q.estimado ? '<br><small>Confirmar en obra antes de perforar</small>' : ''}</div>`);
   });
   const notas = (ES.notas || []).map((t) => `<div>· ${escHtml(t)}</div>`);
-  const html = `<details${innerWidth >= 700 ? ' open' : ''}><summary>${escHtml(ES.nombre || 'Espacio')} · medidas</summary>` + lineas.map((t) => `<div>${escHtml(t)}</div>`).join('') + items.join('') + notas.join('') + '</details>';
+  const html = `<details><summary>${escHtml(ES.nombre || 'Espacio')}: puntos y medidas</summary>` + lineas.map((t) => `<div>${escHtml(t)}</div>`).join('') + items.join('') + notas.join('') + '</details>';
   const hay = !!(ES.muros?.length || h || puntos.length || ES.cotas?.length);
   for (const e of etiquetas) e.visible = false;
-  return { g, etiquetas, caja, html, hay };
+  return { g, gc, etiquetas, caja, html, hay };
 }
 const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ---------- estado y vista ----------
-let M = null, muebles = [], actual = 'todo', vista = 'iso', k = 0, sola = null, tocada = null, kAnim = null, verEsp = false, verMue = true;
+let M = null, muebles = [], actual = 'todo', vista = 'iso', k = 0, sola = null, tocada = null, kAnim = null, verEsp = false, verMue = true, verMed = qs.get('medidas') !== '0';
 const espVisible = () => !!(M && verEsp && M.esp.hay && actual === 'todo' && !sola && k < 0.03);
 const enVista = () => sola ? [sola] : actual === 'todo' ? M.todas : M.modulos.find((m) => m.id === actual).piezas;
 const qTmp = new THREE.Quaternion();
@@ -501,6 +513,7 @@ function colocar() {
     if (o.puerta && !sola) o.malla.quaternion.setFromAxisAngle(o.puerta.eje, o.puerta.ang * o.abre); else o.malla.quaternion.identity();
   }
   pintarEspacio();
+  actualizarMed();
   seguir();
 }
 function pintar() { for (const o of M.todas) o.malla.material = o === tocada && !o.fantasma ? mTocada : o.mat0; }
@@ -550,6 +563,35 @@ function pintarLeyenda() {
 }
 $('#mats').onclick = () => { const l = $('#leyenda'), ver = l.classList.toggle('oculto') === false; $('#mats').setAttribute('aria-pressed', ver); if (ver && verEsp) { verEsp = false; colocar(); } };
 
+// ---------- medidas generales (Harold, 13-dic-2026): ancho, alto y fondo de lo que se está mirando, el mueble entero o el
+// módulo elegido; vienen encendidas y se apagan con «Medidas». La medida de cada pieza sale al tocarla.
+const gMed = new THREE.Group(); scene.add(gMed);
+const lMed = new THREE.LineBasicMaterial({ color: 0x474747 });
+let claveMed = '';
+function actualizarMed() {
+  if (!M) return;
+  const ver = verMed && !sola && k < 0.03 && !espVisible();
+  const clave = ver ? muebles.indexOf(M) + '|' + actual : '';
+  if (clave === claveMed) return;
+  claveMed = clave; gMed.clear();
+  if (!ver) return;
+  const lista = enVista().filter((o) => !o.ref); if (!lista.length) return;
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const o of lista) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], o.p.b[i]); hi[i] = Math.max(hi[i], o.p.b[i + 3]); }
+  const d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], off = Math.max(50, 0.06 * Math.max(...d)), t = Math.max(18, off * 0.3);
+  const [x0, y0, z0] = lo, [x1, y1, z1] = hi;
+  const linea = (a, b, n, txt) => {
+    const A = M.mundo(...a), B = M.mundo(...b);
+    gMed.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([A, B, A.clone().addScaledVector(n, -t), A.clone().addScaledVector(n, t), B.clone().addScaledVector(n, -t), B.clone().addScaledVector(n, t)]), lMed));
+    gMed.add(etiqueta(txt, '', A.clone().add(B).multiplyScalar(0.5)));
+  };
+  const up = new THREE.Vector3(0, 1, 0), lado = new THREE.Vector3(1, 0, 0);
+  linea([x0, y0, z0 - off], [x1, y0, z0 - off], up, mm(d[0]));     // ancho, abajo por delante
+  linea([x0 - off, y0, z0], [x0 - off, y0, z1], lado, mm(d[2]));   // alto, a la izquierda
+  linea([x1 + off, y0, z0], [x1 + off, y1, z0], up, mm(d[1]));     // fondo, abajo a la derecha
+}
+$('#med').onclick = () => { verMed = !verMed; $('#med').setAttribute('aria-pressed', verMed); claveMed = '-'; colocar(); };
+
 // ---------- espacio: botones y panel ----------
 // con el panel de medidas abierto en pantalla ancha, la vista se corre a la derecha para que el panel no tape el mueble
 function correrVista() {
@@ -560,7 +602,7 @@ function correrVista() {
 function pintarEspacio() {
   if (!M) return;
   const ver = espVisible();
-  M.esp.g.visible = ver; for (const e of M.esp.etiquetas) e.visible = ver;
+  M.esp.g.visible = ver; M.esp.gc.visible = verMed; for (const e of M.esp.etiquetas) e.visible = ver && (!e.userData.cota || verMed);
   const p = $('#espacio'); p.classList.toggle('oculto', !ver);
   if (ver && !p.innerHTML) { p.innerHTML = M.esp.html; p.querySelector('details')?.addEventListener('toggle', correrVista); }
   correrVista();
@@ -590,19 +632,33 @@ $('#cajones').onclick = () => { const m = [...M.cajones.values()].some((g) => g[
 
 // ---------- cámara (del prototipo): sigue al mueble mientras se separa; se suelta con zoom o al mover a una zona ----------
 let cam = null, enfocado = true;
-function marco(kk) {
-  const bx = new THREE.Box3();
-  for (const o of enVista()) { if (o.ref && separaPiezas(kk)) continue; const q = pos(o, kk); bx.expandByPoint(q.clone().addScalar(o.r * 0.6)).expandByPoint(q.clone().addScalar(-o.r * 0.6)); }
+// encuadre (Harold, 13-dic-2026: en el celular el mueble debe llenar la pantalla): la distancia justa para que las 8 esquinas
+// de lo que se mira quepan en la pantalla desde esa dirección, con un margen para las medidas
+function marco(kk, dir) {
+  const bx = new THREE.Box3(), h = new THREE.Vector3();
+  for (const o of enVista()) {
+    if (o.ref && separaPiezas(kk)) continue;
+    const q = pos(o, kk), b = o.p.b; h.set((b[3] - b[0]) / 2, (b[5] - b[2]) / 2, (b[4] - b[1]) / 2);
+    bx.expandByPoint(q.clone().add(h)).expandByPoint(q.clone().sub(h));
+  }
   if (espVisible() && !M.esp.caja.isEmpty()) bx.union(M.esp.caja);
-  const centro = bx.getCenter(new THREE.Vector3()), r = Math.max(150, bx.getSize(new THREE.Vector3()).length() / 2);
-  const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * camera.aspect);
-  return { centro, dist: (r / Math.sin(Math.min(vf, hf))) * 0.85 };
+  const centro = bx.getCenter(new THREE.Vector3());
+  const d = (dir || camera.position.clone().sub(controls.target)).clone().normalize();
+  const der = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d); if (der.lengthSq() < 1e-6) der.set(1, 0, 0); der.normalize();
+  const arr = new THREE.Vector3().crossVectors(d, der);
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), th = tv * (camera.aspect || 1);
+  let dist = 150;
+  for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) {
+    const v = new THREE.Vector3(x, y, z).sub(centro), prof = v.dot(d);
+    dist = Math.max(dist, prof + Math.abs(v.dot(der)) / th, prof + Math.abs(v.dot(arr)) / tv);
+  }
+  return { centro, dist: dist * (verMed ? 1.16 : 1.06) };
 }
 function encuadrar(v, animar, kk = k) {
   vista = v; enfocado = true;
   for (const b of document.querySelectorAll('#ctl [data-v]')) b.setAttribute('aria-pressed', b.dataset.v === v);
-  const { centro, dist } = marco(kk);
-  irCamara(centro, dist, new THREE.Vector3(...VISTA[v]).normalize(), animar);
+  const dir = new THREE.Vector3(...VISTA[v]).normalize(), { centro, dist } = marco(kk, dir);
+  irCamara(centro, dist, dir, animar);
 }
 function seguir() {
   if (!enfocado || cam || !camera.aspect) return;
@@ -670,11 +726,12 @@ function mostrarInfo(o) {
   el.append(b, m, s); if (can) el.append(s2); el.append(acc); el.style.display = 'block';
 }
 
-const ro = new ResizeObserver(() => {
-  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+function tam() {   // tamaño real antes del primer encuadre (si no, la cámara parte cuadrada y en el celular el espacio quedaba cortado)
+  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return false;
   renderer.setSize(w, h, false); etiq.setSize(w, h); camera.aspect = w / h; correrVista(); camera.updateProjectionMatrix();
-  if (M && !cam) encuadrar(vista, false, kAnim ? kAnim.a : k);
-});
+  return true;
+}
+const ro = new ResizeObserver(() => { if (tam() && M && !cam) encuadrar(vista, false, kAnim ? kAnim.a : k); });
 const suave = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 let tPrev = performance.now();
 function cuadro(now) {
@@ -714,11 +771,12 @@ try {
   if (window.MODELO_3D) $('#cerrar').classList.add('oculto');   // versión suelta: no hay app a la que volver
   $('#msg')?.remove();
   view.prepend(renderer.domElement); renderer.domElement.after(etiq.domElement);
-  ro.observe(view);
+  tam(); ro.observe(view);
   vista = VISTA[qs.get('vista')] ? qs.get('vista') : 'iso';
   elegirMueble(Math.max(0, Number(qs.get('m') || 0)), false);
   if (qs.get('puertas') === '1') $('#puertas').click();
   if (qs.get('cajones') === '1') $('#cajones').click();
+  $('#med').setAttribute('aria-pressed', verMed);
   if (qs.get('espacio') === '1' && M.esp.hay) { $('#esp').click(); if (qs.get('mueble') === '0') $('#mue').click(); }
   requestAnimationFrame(cuadro);
   window.visor3dListo = true;
