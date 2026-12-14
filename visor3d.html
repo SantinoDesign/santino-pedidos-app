@@ -36,6 +36,9 @@ button{font:inherit}
 #info .acc{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 #info .acc button{min-height:36px;padding:0 10px;border:1px solid var(--ink);background:#fff;border-radius:8px;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
 #info .acc button.x{border-color:var(--linea);font-weight:400}
+#ayuda{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(22,22,22,.86);color:#fff;font-size:14px;line-height:1.3;border-radius:10px;padding:7px 12px;z-index:4;pointer-events:none;text-align:center;width:max-content;max-width:calc(100% - 24px);transition:opacity .5s}
+#ayuda.fuera{opacity:0}
+@media (min-width:901px){#ayuda{display:none}}
 #hint{position:absolute;right:12px;top:12px;font-size:16px;color:var(--gris);text-align:right;pointer-events:none}
 #ctl{grid-area:ctl;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 12px;border-top:2px solid var(--ink)}
 .g{display:flex;gap:4px;align-items:center}
@@ -73,6 +76,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
 #espacio small{color:var(--gris);font-size:13px}
 #botones{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;flex:1 1 auto}
 @media (max-width:900px){
+  #ctl button{min-height:40px!important;padding:0 10px!important;font-size:14px!important;border-width:1px!important;border-radius:9px!important}
+  #ctl .pm{min-width:40px!important;font-size:20px!important}
+  #sep span{font-size:14px}
+  input[type=range]{height:38px}
+  .sel{min-height:40px;font-size:15px;border-width:1px}
+  #top{padding:6px 8px;gap:5px}
+  #top h1{font-size:15px}
+  #cerrar{min-height:38px!important;padding:0 12px!important;font-size:14px;border-width:1px!important}
   #ctl{gap:6px;padding:6px 8px}
   #botones{flex-wrap:nowrap;overflow-x:auto;gap:6px;width:100%;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}
   #botones::-webkit-scrollbar{display:none}
@@ -110,6 +121,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--azul);outline-o
   <div id="info" role="status"></div>
   <div id="leyenda" class="oculto" role="note"></div>
   <div id="espacio" class="oculto" role="note"></div>
+  <div id="ayuda" role="note">Un dedo: girar · Dos dedos: acercar y mover · Toca una pieza: su medida</div>
   <div id="hint">Un dedo gira · dos dedos zoom y mover<br>Toca una pieza: medida · puertas y cajones se abren al tocarlos</div>
 </main>
 <footer id="ctl">
@@ -362,6 +374,7 @@ function armarMueble(doc, bisagras) {
   const herr = { bisagras: 0, correderas: 0, tipo: /oculta/i.test(D.corredera || '') || P.some((p) => /corredera oculta/i.test(p.pieza)) ? 'oculta' : 'telescopica' };
   for (const o of puertas) {
     const b = o.p.b, hx = (b[3] - b[0]) / 2, hy = (b[5] - b[2]) / 2, hz = (b[4] - b[1]) / 2;
+    if (o.p.puerta?.grupo || /aluminio|vidrio/.test(o.p.mat)) continue;   // puertas de perfil y vidrio traen su propia bisagra
     const fino = Math.min(hx, hy, hz); if (fino !== hz) continue;   // solo puertas frontales (delgadas de frente)
     const ej = o.puerta.eje, vertical = Math.abs(ej.y) > Math.abs(ej.x);
     const pv = o.puerta.pivote.clone().sub(o.casa), lado = vertical ? Math.sign(pv.x || 1) : Math.sign(pv.y || -1);
@@ -420,6 +433,9 @@ function armarMueble(doc, bisagras) {
       const cg = caja(g).getCenter(new THREE.Vector3()), off = salto(cg, m.cen, med, E);
       for (const o of g) { o.offPieza.copy(off); if (g.length > 1) { const v = o.casa.clone().sub(cg); if (v.length() > 0.5) o.offCapa.copy(v.normalize().multiplyScalar(45)); } }
     }
+    // una puerta armada de varias piezas (perfiles y vidrio) se separa entera, no pieza por pieza
+    const pg = new Map(); for (const o of m.piezas) { const gr = o.p.puerta?.grupo; if (gr) { if (!pg.has(gr)) pg.set(gr, []); pg.get(gr).push(o); } }
+    for (const g of pg.values()) { const off = new THREE.Vector3(); for (const o of g) off.add(o.offPieza); off.divideScalar(g.length); for (const o of g) { o.offPieza.copy(off); o.offCapa.set(0, 0, 0); } }
     // el módulo se aleja del centro del mueble en proporción a dónde está (abajo baja, a la izquierda va a la izquierda)
     const d = m.cen.clone().sub(cenTodo); m.n = new THREE.Vector3(d.x / medTodo.x, d.y / medTodo.y, d.z / medTodo.z);
     m.off = m.n.clone().multiplyScalar(Emod);
@@ -521,7 +537,7 @@ function armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo) {
   const html = `<details><summary>${escHtml(ES.nombre || 'Espacio')}: puntos y medidas</summary>` + lineas.map((t) => `<div>${escHtml(t)}</div>`).join('') + items.join('') + notas.join('') + '</details>';
   const hay = !!(ES.muros?.length || h || puntos.length || ES.cotas?.length);
   for (const e of etiquetas) e.visible = false;
-  return { g, gc, etiquetas, caja, html, hay };
+  return { g, gc, etiquetas, caja, html, hay, puntos, muros: (ES.muros || []).length };
 }
 const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -608,11 +624,12 @@ const lMed = new THREE.LineBasicMaterial({ color: 0x474747 });
 let claveMed = '';
 function actualizarMed() {
   if (!M) return;
-  const ver = verMed && !sola && k < 0.03 && !espVisible();
-  const clave = ver ? muebles.indexOf(M) + '|' + actual : '';
+  const ver = verMed && k < 0.03 && (sola || !espVisible());
+  const clave = ver ? muebles.indexOf(M) + '|' + actual + '|' + (sola ? sola.i : '') : '';
   if (clave === claveMed) return;
   claveMed = clave; gMed.clear();
   if (!ver) return;
+  if (sola) return dibujarSola(sola);
   const lista = enVista().filter((o) => !o.ref); if (!lista.length) return;
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const o of lista) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], o.p.b[i]); hi[i] = Math.max(hi[i], o.p.b[i + 3]); }
@@ -628,6 +645,34 @@ function actualizarMed() {
   linea([x0 - off, y0, z0], [x0 - off, y0, z1], lado, mm(d[2]));   // alto, a la izquierda
   linea([x1 + off, y0, z0], [x1 + off, y1, z0], up, mm(d[1]));     // fondo, abajo a la derecha
 }
+// puntos (enchufes, agua, gas) que atraviesan la pieza: el maestro perfora su centro (Harold, 13-dic-2026)
+const EJE_TXT = ['desde la izquierda', 'desde adelante', 'desde abajo'];
+function perforaciones(p) {
+  const b = p.b, d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], t = d.indexOf(Math.min(...d)), ej = [0, 1, 2].filter((i) => i !== t);
+  return (M.esp.puntos || []).filter((q) => q.tipo !== 'otro' && ej.every((i) => q.p[i] > b[i] + 5 && q.p[i] < b[i + 3] - 5) && Math.abs(q.p[t] - (b[t] + b[t + 3]) / 2) < 150)
+    .map((q) => ({ q, ej, txt: ej.map((i) => `${fmt(q.p[i] - b[i])} ${EJE_TXT[i]}`).join(' · ') }));
+}
+function dibujarSola(o) {
+  const b = o.p.b, d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], t = d.indexOf(Math.min(...d)), [i, j] = [0, 1, 2].filter((x) => x !== t);
+  const off = Math.max(35, 0.08 * Math.max(d[i], d[j])), tk = Math.max(10, off * 0.3), cara = t === 2 ? b[5] : b[t];
+  const P = (vals) => { const v = [0, 0, 0]; for (const [e, x] of vals) v[e] = x; v[t] = cara; return v; };
+  const W = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)];
+  const linea = (a, bb, n, txt, punteada) => {
+    const A = M.mundo(...a), B = M.mundo(...bb);
+    const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(punteada ? [A, B] : [A, B, A.clone().addScaledVector(n, -tk), A.clone().addScaledVector(n, tk), B.clone().addScaledVector(n, -tk), B.clone().addScaledVector(n, tk)]), punteada ? new THREE.LineDashedMaterial({ color: 0xe8742c, dashSize: 12, gapSize: 8 }) : lMed);
+    if (punteada) l.computeLineDistances();
+    gMed.add(l); gMed.add(etiqueta(txt, '', A.clone().add(B).multiplyScalar(0.5)));
+  };
+  linea(P([[i, b[i]], [j, b[j] - off]]), P([[i, b[i + 3]], [j, b[j] - off]]), W[j], fmt(d[i]));
+  linea(P([[j, b[j]], [i, b[i] - off]]), P([[j, b[j + 3]], [i, b[i] - off]]), W[i], fmt(d[j]));
+  for (const { q } of perforaciones(o.p)) {
+    const c = M.mundo(...P([[i, q.p[i]], [j, q.p[j]]]));
+    const bola = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 12), new THREE.MeshLambertMaterial({ color: COLOR_P[q.tipo] || COLOR_P.otro })); bola.position.copy(c); gMed.add(bola);
+    linea(P([[i, b[i]], [j, q.p[j]]]), P([[i, q.p[i]], [j, q.p[j]]]), null, fmt(q.p[i] - b[i]), true);
+    linea(P([[j, b[j]], [i, q.p[i]]]), P([[j, q.p[j]], [i, q.p[i]]]), null, fmt(q.p[j] - b[j]), true);
+  }
+}
+const vistaSola = (o) => { const b = o.p.b, d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]], t = d.indexOf(Math.min(...d)); return t === 1 ? 'frente' : t === 2 ? 'arriba' : 'iso'; };
 $('#med').onclick = () => { verMed = !verMed; $('#med').setAttribute('aria-pressed', verMed); claveMed = '-'; colocar(); };
 
 // ---------- espacio: botones y panel ----------
@@ -661,7 +706,10 @@ function botonesAbrir() {
   $('#cajones').textContent = ca ? 'Meter cajones' : 'Sacar cajones'; $('#cajones').setAttribute('aria-pressed', ca);
 }
 function alternar(o) {
-  if (o.puerta) o.meta = o.meta > 0 ? 0 : 1;
+  if (o.puerta) {   // piezas de una misma puerta (perfiles y vidrio, «grupo») se abren juntas (Harold, 13-dic-2026)
+    const g = o.p.puerta?.grupo, m = o.meta > 0 ? 0 : 1;
+    for (const x of g ? M.puertas.filter((x) => x.p.puerta?.grupo === g && x.p.modulo === o.p.modulo) : [o]) x.meta = m;
+  }
   else if (o.cajon) { const g = M.cajones.get(o.cajon), m = g[0].meta > 0 ? 0 : 1; for (const x of g) x.meta = m; }
   botonesAbrir();
 }
@@ -690,7 +738,7 @@ function marco(kk, dir) {
     const v = new THREE.Vector3(x, y, z).sub(centro), prof = v.dot(d);
     dist = Math.max(dist, prof + Math.abs(v.dot(der)) / th, prof + Math.abs(v.dot(arr)) / tv);
   }
-  return { centro, dist: dist * (verMed ? 1.16 : 1.06) };
+  return { centro, dist: dist * (sola && verMed ? 1.32 : verMed ? 1.16 : 1.06) };
 }
 function encuadrar(v, animar, kk = k) {
   vista = v; enfocado = true;
@@ -758,10 +806,12 @@ function mostrarInfo(o) {
   const bt = (t, f, cls) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; if (cls) x.className = cls; x.onclick = f; acc.append(x); };
   if (!sola && o.puerta) bt(o.meta > 0 ? 'Cerrar puerta' : 'Abrir puerta', () => { alternar(o); mostrarInfo(o); });
   if (!sola && o.cajon) bt(o.meta > 0 ? 'Meter cajón' : 'Sacar cajón', () => { alternar(o); mostrarInfo(o); });
-  bt(sola ? 'Volver a ' + (actual === 'todo' ? 'todo' : mod?.corto || 'módulo') : 'Ver sola', () => { sola = sola ? null : o; colocar(); encuadrar(sola ? 'iso' : vista, true); mostrarInfo(o); });
+  bt(sola ? 'Volver a ' + (actual === 'todo' ? 'todo' : mod?.corto || 'módulo') : 'Ver sola', () => { sola = sola ? null : o; colocar(); encuadrar(sola ? vistaSola(o) : vista, true); mostrarInfo(o); });
   bt('Acercar', () => acercar(o));
   bt('Cerrar', () => { tocada = null; pintar(); el.style.display = 'none'; }, 'x');
-  el.append(b, m, s); if (can) el.append(s2); el.append(acc); el.style.display = 'block';
+  el.append(b, m, s); if (can) el.append(s2);
+  for (const f of perforaciones(o.p)) { const x = document.createElement('small'); x.innerHTML = `<b style="display:inline;font-size:13px;color:#e8742c">Perforación ${escHtml(f.q.nombre || f.q.tipo)}:</b> ${escHtml(f.txt)}`; el.append(x); }
+  el.append(acc); el.style.display = 'block';
   const det = $('#espacio details'); if (det?.open) det.open = false;   // un solo cuadro a la vez
   $('#leyenda').classList.add('oculto'); $('#mats').setAttribute('aria-pressed', false);
 }
@@ -817,7 +867,13 @@ try {
   if (qs.get('puertas') === '1') $('#puertas').click();
   if (qs.get('cajones') === '1') $('#cajones').click();
   $('#med').setAttribute('aria-pressed', verMed);
-  if (qs.get('espacio') === '1' && M.esp.hay) { $('#esp').click(); if (qs.get('mueble') === '0') $('#mue').click(); }
+  // el espacio viene encendido cuando el proyecto trae su muro (Harold, 13-dic-2026: en el rack «no veo el muro»)
+  if (M.esp.hay && (qs.get('espacio') === '1' || (qs.get('espacio') !== '0' && M.esp.muros))) {
+    verEsp = true; colocar(); encuadrar(qs.get('espacio') === '1' ? 'frente' : vista, false);
+    if (qs.get('mueble') === '0') $('#mue').click();
+  }
+  const ayuda = $('#ayuda'), irse = () => { ayuda.classList.add('fuera'); setTimeout(() => ayuda.remove(), 600); };
+  renderer.domElement.addEventListener('pointerdown', irse, { once: true }); setTimeout(irse, 7000);
   requestAnimationFrame(cuadro);
   window.visor3dListo = true;
 } catch (e) {
