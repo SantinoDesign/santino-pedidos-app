@@ -455,7 +455,7 @@ function armarMueble(doc, bisagras) {
   }
   for (const m of modulos) for (const o of m.piezas) o.offMod.copy(m.off);
   const esp = armarEspacio(D, P, mundo, lo, hi, esRefMat, grupo);
-  return { herr, esp, mundo, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
+  return { herr, esp, mundo, docNombre: doc.nombre, nombre: D.nombre || doc.nombre.replace(/ · modelo 3D$/i, '').replace(/\.json$/i, ''), tablero: D.tablero || '', grupo, todas, modulos, puertas, cajones, SALE, NOMBRE, matDe };
 }
 
 const geoCazoleta = new THREE.CylinderGeometry(17.5, 17.5, 3, 24).rotateX(Math.PI / 2);
@@ -890,7 +890,8 @@ try {
   view.prepend(renderer.domElement); renderer.domElement.after(etiq.domElement);
   tam(); ro.observe(view);
   vista = VISTA[qs.get('vista')] ? qs.get('vista') : 'iso';
-  elegirMueble(Math.max(0, Number(qs.get('m') || 0)), false);
+  const iMn = qs.get('mn') ? muebles.findIndex((m) => m.docNombre === qs.get('mn')) : -1;   // el taller abre el mueble elegido por su nombre
+  elegirMueble(iMn >= 0 ? iMn : Math.max(0, Number(qs.get('m') || 0)), false);
   if (qs.get('puertas') === '1') $('#puertas').click();
   if (qs.get('cajones') === '1') $('#cajones').click();
   $('#med').setAttribute('aria-pressed', verMed);

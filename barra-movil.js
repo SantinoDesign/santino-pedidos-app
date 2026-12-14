@@ -1,17 +1,17 @@
 /* Barra de arriba en pantallas táctiles bajas (celular en horizontal y tablet), Harold 14-dic-2026: «la barra de arriba
    está muy grande… al bajar que al tiro se desaparezca y no se mantenga… yendo hacia arriba que me dé la opción».
-   1. En celular horizontal (alto de 500 o menos) la barra va en UNA línea, más baja, con el logo chico y las pestañas
+   1. En celular, horizontal (alto de 500 o menos) o vertical (ancho de 600 o menos), la barra va en UNA línea, más baja, con el logo chico y las pestañas
       que se corren con el dedo.
    2. En toda pantalla táctil de 820 de alto o menos, al bajar se esconde y al subir (o al llegar arriba) vuelve.
    Archivo aparte para no tocar app.js ni styles.css (otras sesiones trabajan en ellos). */
 (() => {
   const css = document.createElement('style');
   css.textContent = `
-@media (pointer:coarse) and (max-height:820px){
+@media (pointer:coarse) and (max-height:820px), (pointer:coarse) and (max-width:820px){
   .barra{transition:transform .22s ease}
   body.barra-oculta .barra{transform:translateY(-105%)}
 }
-@media (pointer:coarse) and (max-height:500px){
+@media (pointer:coarse) and (max-height:500px), (pointer:coarse) and (max-width:600px){
   .barra{flex-wrap:nowrap;padding:3px 10px;gap:8px;min-height:0}
   .logo-barra,.tablet .logo-barra{height:20px}
   .barra .nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;min-width:0;flex:1}
@@ -24,7 +24,7 @@
 }`;
   document.head.appendChild(css);
 
-  const tactil = () => matchMedia('(pointer:coarse) and (max-height:820px)').matches;
+  const tactil = () => matchMedia('(pointer:coarse) and (max-height:820px), (pointer:coarse) and (max-width:820px)').matches;   // también el celular en vertical (Harold, 14-dic-2026)
   let ultimo = window.scrollY || 0;
   addEventListener('scroll', () => {
     const y = window.scrollY || 0;
