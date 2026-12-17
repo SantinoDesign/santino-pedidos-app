@@ -388,11 +388,11 @@ async function cargarDonde() {
   const { data, error } = await sb.rpc('ubicaciones_maestros'); const el = document.getElementById('donde'); if (!el) return;
   if (error) { el.innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
   el.innerHTML = (data || []).map((u) => {
-    const ll = u.lat != null ? `${Number(u.lat).toFixed(6)},${Number(u.lng).toFixed(6)}` : null, d = 0.012;
+    const ll = u.lat != null ? `${Number(u.lat).toFixed(6)},${Number(u.lng).toFixed(6)}` : null;
     const aviso = u.estado === 'pausada' ? 'La pausó ' + hace(u.estado_en) : u.estado === 'bloqueada' ? 'Su celular tiene bloqueada la ubicación' : !u.estado ? 'Todavía no la activa en su celular' : '';
     return `<article class="card"><div class="sup"><span>${u.en ? 'Última: <b>' + esc(hace(u.en)) + '</b>' : ''}</span><span>${u.precision_m ? '± ' + Math.round(u.precision_m) + ' m' : ''}</span></div><h2>${esc(u.nombre)}</h2>
       ${aviso ? `<div class="dat gris">${esc(aviso)}</div>` : ''}
-      ${ll ? `<iframe class="mapa" loading="lazy" title="Mapa de ${esc(u.nombre)}" src="https://www.openstreetmap.org/export/embed.html?bbox=${u.lng - d},${u.lat - d * .7},${u.lng + d},${u.lat + d * .7}&layer=mapnik&marker=${ll}"></iframe>
+      ${ll ? `<iframe class="mapa" loading="lazy" title="Mapa de ${esc(u.nombre)}" src="https://maps.google.com/maps?q=${ll}&z=14&output=embed"></iframe>
       <div class="acc"><button type="button" class="p" data-acc="mapa" data-ll="${ll}">Abrir en Google Maps</button></div>` : ''}</article>`;
   }).join('') + '<p class="gris" style="font-size:16px;margin:6px 4px">Se actualiza mientras el maestro tiene la app abierta en pantalla. Se borra a los 7 días.</p>';
 }
