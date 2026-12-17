@@ -63,6 +63,14 @@ h3.sec{margin:20px 4px 10px;font-size:19px;color:var(--gris)}
 .acc button.p{background:var(--azul);border-color:var(--azul);color:#fff}
 .acc button.ya{background:var(--ink);border-color:var(--ink);color:#fff}
 .gris{color:var(--gris)}
+.ubi{background:#fff;border:2px solid var(--azul);border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:18px}
+.ubi b{display:block;font-size:20px}
+.ubi button{min-height:56px;width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--azul);color:#fff;font-weight:700;font-size:20px}
+.ubi.ok{border-color:var(--linea);display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:16px}
+.ubi.ok span{flex:1}
+.ubi.ok button{width:auto;min-height:44px;margin:0;padding:0 12px;border:2px solid var(--linea);background:#fff;color:var(--gris);font-size:16px}
+body.adm header h1{flex:1 1 60%}
+.mapa{display:block;width:100%;height:260px;border:2px solid var(--linea);border-radius:12px;margin-top:10px}
 .msg{padding:30px 14px;text-align:center;font-size:20px;color:var(--gris)}
 .fila{display:flex;justify-content:space-between;gap:10px;background:#fff;border-radius:12px;padding:12px 14px;margin:0 0 8px;font-size:18px}
 .fila small{display:block;color:var(--gris);font-size:16px}
@@ -238,7 +246,7 @@ function ir(v, push = true) { vista = v; document.body.classList.toggle('sub', v
 function pintar() {
   if (!T) return;
   const el = $('#vista');
-  el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vInicio();
+  el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vista === 'donde' ? vDonde() : vInicio();
 }
 function vInicio() {
   const P = enCola(), hoy = T.hoy, atras = P.filter((g) => g.tope && g.tope < hoy).length;
@@ -247,7 +255,7 @@ function vInicio() {
   const mes = MESL[Number(T.mes) - 1];
   let h = '';
   (T.avisos || []).forEach((a) => { h += `<div class="aviso"><b>Mensaje de Harold</b>${esc(a.texto)}</div>`; });
-  if (yo.rol === 'maestro') h += `<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
+  if (yo.rol === 'maestro') h += `<div id="ubi">${ubiTarjeta()}</div><button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
   else h += `<button class="pedir" type="button" data-ir="aviso">Escribir un mensaje al equipo</button>`;
   h += `<div class="tiles">
     <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
@@ -256,6 +264,7 @@ function vInicio() {
     <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Buen trabajo, equipo' : 'Este mes recién parte'}</span></button>
     ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
   </div>`;
+  if (T.es_admin) h = h.replace(/<\/div>\s*$/, '<button type="button" class="tile" data-ir="donde" style="grid-column:1/-1;min-height:96px"><span class="t">Dónde están</span><span class="s">Última ubicación de cada maestro</span></button></div>');
   if (haciendo.length) h += '<h3 class="sec">En lo que están</h3>' + haciendo.map(tarjetaProy).join('');
   if (proximo) h += '<h3 class="sec">Lo que sigue</h3>' + tarjetaProy(proximo);
   return h;
@@ -327,6 +336,67 @@ function vActividad() {
   return L.map((a) => `<div class="fila"><span><b>${esc(a.quien)}</b> ${esc(a.accion)}${a.pedido ? ' · ' + esc(a.pedido) : ''}<small>${esc(a.detalle || '')}</small></span><span class="gris">${esc(diaHora(a.en))}</span></div>`).join('');
 }
 
+// ---------- ubicación (0134, Harold 17-dic-2026: «que por seguridad yo vea dónde están, por si quedan varados») ----------
+/* El maestro la acepta una vez en su celular. Se manda al abrir la app y cada 2 minutos mientras está en pantalla: un navegador
+   no puede mandarla con la app cerrada. Sin señal, se guarda la última en el celular y sale sola al volver la conexión. */
+const UBI = { estado: 'nada', ultima: 0, envio: 0, vigia: null };   // nada · pedir · ok · pausada · bloqueada
+const ubiGuarda = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* navegador sin memoria */ } };
+const ubiLee = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+function ubiTarjeta() {
+  if (UBI.estado === 'pedir') return `<div class="ubi"><b>Comparte tu ubicación con Harold</b>Por seguridad, por si quedan varados. El celular te va a preguntar: aprieta «Permitir».<button type="button" data-acc="ubi-si">Compartir ubicación</button></div>`;
+  if (UBI.estado === 'bloqueada') return `<div class="ubi"><b>La ubicación está bloqueada</b>1. Prende la ubicación del celular.<br>2. En los ajustes de la app o de Chrome, permisos, ubicación: «Permitir».<button type="button" data-acc="ubi-si">Probar de nuevo</button></div>`;
+  if (UBI.estado === 'pausada') return `<div class="ubi ok"><span>Ubicación en pausa: Harold no la ve.</span><button type="button" data-acc="ubi-si">Compartir</button></div>`;
+  if (UBI.estado === 'ok') return `<div class="ubi ok"><span>✓ Harold ve tu ubicación mientras la app está abierta.${UBI.envio ? ' Última: ' + hora(UBI.envio) : UBI.ultima ? ' Sin señal: se manda al volver.' : ''}</span><button type="button" data-acc="ubi-no">Pausar</button></div>`;
+  return '';
+}
+function ubiPinta(e) { if (e) UBI.estado = e; const el = document.getElementById('ubi'); if (el) el.innerHTML = ubiTarjeta(); }
+const ubiEstado = (e) => sb.rpc('maestro_ubicacion_estado', { p_estado: e }).then(() => {}, () => {});
+async function ubiEnviar() {
+  const t = ubiLee('ubi_pend'); if (!t) return;
+  const { error } = await sb.rpc('maestro_ubicacion', JSON.parse(t));
+  if (error) return ubiPinta();
+  if (ubiLee('ubi_pend') === t) ubiGuarda('ubi_pend', null);
+  UBI.envio = Date.now(); ubiPinta();
+}
+function ubiTomar() {
+  if (UBI.estado === 'pausada' || document.visibilityState !== 'visible') return;
+  navigator.geolocation.getCurrentPosition((p) => {
+    if (UBI.estado === 'pausada') return;
+    UBI.ultima = Date.now(); ubiPinta('ok');
+    ubiGuarda('ubi_pend', JSON.stringify({ p_lat: p.coords.latitude, p_lng: p.coords.longitude, p_precision: p.coords.accuracy, p_en: new Date(p.timestamp).toISOString() }));
+    ubiEnviar().catch(() => ubiPinta());
+  }, (e) => {
+    if (e.code === 1) { ubiPinta('bloqueada'); ubiEstado('bloqueada'); clearInterval(UBI.vigia); UBI.vigia = null; }
+    else if (e.code === 2 && UBI.estado !== 'ok') ubiPinta('bloqueada');   // ubicación del celular apagada; si solo se demoró (3), se reintenta en 2 minutos
+  }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
+}
+function ubiPartir() { ubiGuarda('ubi_pausa', null); if (UBI.estado === 'pausada') UBI.estado = 'nada'; ubiTomar(); if (!UBI.vigia) UBI.vigia = setInterval(ubiTomar, 120000); }
+function ubiPausar() { ubiGuarda('ubi_pausa', '1'); ubiGuarda('ubi_pend', null); clearInterval(UBI.vigia); UBI.vigia = null; ubiPinta('pausada'); ubiEstado('pausada'); }
+async function ubiInicio() {
+  if (yo.rol !== 'maestro' || !navigator.geolocation) return;
+  document.addEventListener('visibilitychange', () => { if (UBI.vigia && document.visibilityState === 'visible') ubiTomar(); });
+  addEventListener('online', () => { if (UBI.vigia) ubiEnviar().catch(() => {}); });
+  if (ubiLee('ubi_pausa')) return ubiPinta('pausada');
+  let permiso = 'prompt'; try { permiso = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { /* iPhone antiguo */ }
+  if (permiso === 'granted') return ubiPartir();
+  ubiPinta(permiso === 'denied' ? 'bloqueada' : 'pedir');
+}
+// Harold: dónde está cada uno
+const hace = (s) => { const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h ${m % 60} min` : diaHora(s); };
+function vDonde() { cargarDonde(); return '<div id="donde"><div class="msg">Buscando…</div></div>'; }
+async function cargarDonde() {
+  const { data, error } = await sb.rpc('ubicaciones_maestros'); const el = document.getElementById('donde'); if (!el) return;
+  if (error) { el.innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
+  el.innerHTML = (data || []).map((u) => {
+    const ll = u.lat != null ? `${Number(u.lat).toFixed(6)},${Number(u.lng).toFixed(6)}` : null, d = 0.012;
+    const aviso = u.estado === 'pausada' ? 'La pausó ' + hace(u.estado_en) : u.estado === 'bloqueada' ? 'Su celular tiene bloqueada la ubicación' : !u.estado ? 'Todavía no la activa en su celular' : '';
+    return `<article class="card"><div class="sup"><span>${u.en ? 'Última: <b>' + esc(hace(u.en)) + '</b>' : ''}</span><span>${u.precision_m ? '± ' + Math.round(u.precision_m) + ' m' : ''}</span></div><h2>${esc(u.nombre)}</h2>
+      ${aviso ? `<div class="dat gris">${esc(aviso)}</div>` : ''}
+      ${ll ? `<iframe class="mapa" loading="lazy" title="Mapa de ${esc(u.nombre)}" src="https://www.openstreetmap.org/export/embed.html?bbox=${u.lng - d},${u.lat - d * .7},${u.lng + d},${u.lat + d * .7}&layer=mapnik&marker=${ll}"></iframe>
+      <div class="acc"><button type="button" class="p" data-acc="mapa" data-ll="${ll}">Abrir en Google Maps</button></div>` : ''}</article>`;
+  }).join('') + '<p class="gris" style="font-size:16px;margin:6px 4px">Se actualiza mientras el maestro tiene la app abierta en pantalla. Se borra a los 7 días.</p>';
+}
+
 // ---------- formularios ----------
 function capa(titulo, cuerpo) {
   const c = document.createElement('div'); c.className = 'capa';
@@ -386,6 +456,9 @@ $('#vista').onclick = async (e) => {
   if (b) {
     e.stopPropagation();
     const acc = b.dataset.acc, x = b.dataset.i != null ? T.piezas[Number(b.dataset.i)] : null;
+    if (acc === 'ubi-si') return ubiPartir();
+    if (acc === 'ubi-no') return ubiPausar();
+    if (acc === 'mapa') return void window.open('https://www.google.com/maps/search/?api=1&query=' + b.dataset.ll, '_blank');
     if (acc === 'planos') return verPlanos(x);
     if (acc === '3d') return ver3d(x);
     if (acc === '3dm') return ver3d(x, b.dataset.n);
@@ -498,9 +571,11 @@ $('#area').onchange = () => { ir('inicio', false); cargar(); };
   if (!session) { location.replace('./'); return; }   // entra por la app de siempre; el maestro vuelve aquí solo
   const r = await sb.rpc('mi_perfil', {}); yo = r.data;
   if (!yo || yo.requiere_2fa) { location.replace('./'); return; }
-  if (yo.rol !== 'maestro') { const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Armado muebles'; }
+  if (yo.rol !== 'maestro') { document.body.classList.add('adm'); const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Armado muebles'; }
   await cargar();
   registrar('abrió el tablero');
+  ubiInicio();
+  if (T && T.es_admin && location.hash === '#donde') ir('donde');
 })().catch((e) => { $('#vista').innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; });
 }
 </script>
