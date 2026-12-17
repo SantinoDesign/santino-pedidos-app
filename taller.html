@@ -118,6 +118,60 @@ body.sub header button{min-height:42px;padding:0 10px;font-size:15px}   /* dentr
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script>
+/* Modo sin internet (Harold, 17-dic-2026): guarda los planos y el 3D de un proyecto en el celular (IndexedDB) para abrirlos
+   donde no hay señal. NO es un service worker: no toca el esqueleto de la app, así que nunca la deja «pegada». Con señal
+   siempre se baja lo último (no pegado); sin señal se lee lo guardado. Se usa igual en taller.html y en visor3d.html. */
+window.OFF = (() => {
+  const DBN = 'santino-offline', V = 1; let dbp = null;
+  function abrir() {
+    if (dbp) return dbp;
+    dbp = new Promise((ok, mal) => {
+      let r; try { r = indexedDB.open(DBN, V); } catch (e) { return mal(e); }
+      r.onupgradeneeded = () => { const db = r.result;
+        if (!db.objectStoreNames.contains('docs')) { const s = db.createObjectStore('docs', { keyPath: 'key' }); s.createIndex('pedido', 'pedido_id'); }
+        if (!db.objectStoreNames.contains('proyectos')) db.createObjectStore('proyectos', { keyPath: 'pedido_id' }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
+    });
+    return dbp;
+  }
+  const tx = async (stores, modo, fn) => { const db = await abrir(); return new Promise((ok, mal) => {
+    const t = db.transaction(stores, modo); let res; fn(t, (v) => { res = v; });
+    t.oncomplete = () => ok(res); t.onerror = () => mal(t.error); t.onabort = () => mal(t.error); }); };
+  const getAll = (store, index, valor) => tx([store], 'readonly', (t, set) => {
+    const s = index ? t.objectStore(store).index(index) : t.objectStore(store);
+    const req = index != null ? s.getAll(valor) : s.getAll(); req.onsuccess = () => set(req.result || []); });
+  async function poner(pid, meta, arr) {
+    await tx(['docs', 'proyectos'], 'readwrite', (t) => {
+      const ds = t.objectStore('docs'), req = ds.index('pedido').getAllKeys(pid);
+      req.onsuccess = () => { (req.result || []).forEach((k) => ds.delete(k)); for (const d of arr) ds.put(d); };
+      t.objectStore('proyectos').put({ ...meta, pedido_id: pid, descargado_en: new Date().toISOString(), n: arr.length });
+    });
+  }
+  async function guardar(sb, pid, meta) {
+    const { data: docs, error } = await sb.from('documento').select('nombre,tipo,storage_path,url,subido_en').eq('pedido_id', pid).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D', 'Modelo 3D']).order('subido_en');
+    if (error) throw error;
+    if (!(docs || []).length) throw new Error('No hay nada que descargar');
+    const arr = [];
+    for (const d of docs) {
+      let b;
+      if (d.storage_path) { const rr = await sb.storage.from('documentos').download(d.storage_path); if (rr.error) throw rr.error; b = rr.data; }
+      else b = await (await fetch(d.url)).blob();
+      arr.push({ key: pid + ':' + (d.storage_path || d.url), pedido_id: pid, nombre: d.nombre, tipo: d.tipo, storage_path: d.storage_path, url: d.url, subido_en: d.subido_en, blob: b });
+    }
+    await poner(pid, meta, arr);
+    return arr.length;
+  }
+  return {
+    guardar, poner,
+    lista: () => getAll('proyectos').catch(() => []),
+    docs: async (pid, tipos) => (await getAll('docs', 'pedido', pid)).filter((d) => !tipos || tipos.includes(d.tipo)).sort((a, b) => String(a.subido_en).localeCompare(String(b.subido_en))),
+    blob: async (pid, sp) => { const r = (await getAll('docs', 'pedido', pid)).find((d) => d.storage_path === sp); return r && r.blob; },
+    onLine: () => (typeof navigator !== 'undefined' ? navigator.onLine : true),
+  };
+})();
+</script>
+
 </head>
 <body>
 <header>
@@ -182,6 +236,7 @@ async function cargar() {
   const { data, error } = await sb.rpc('taller_tablero', { p_area: area });
   if (error) { $('#vista').innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
   T = data;
+  try { const L = await Promise.race([OFF.lista(), new Promise((_, rej) => setTimeout(() => rej(new Error('offline lento')), 2500))]); T.off = L; T.offSet = new Set(L.map((p) => p.pedido_id)); T.offMap = Object.fromEntries(L.map((p) => [p.pedido_id, p])); } catch { T.offSet = T.offSet || new Set(); T.offMap = T.offMap || {}; }   // el almacenamiento del celular nunca debe frenar el arranque
   $('#tit').firstChild.textContent = nombreArea(T.area) + ' ';
   const hola = T.nombre ? 'Hola ' + T.nombre.split(' ')[0] + ' · ' : (yo.rol === 'maestro' ? '' : 'Lo que ve el equipo · ');
   $('#sub').textContent = hola + fechaLarga(T.hoy);
@@ -203,7 +258,8 @@ function proyectos() {
     if (x.inicio_en && !g.empezado) g.empezado = x;
   });
   // Orden = el de la ODT (fecha para el maestro y orden arrastrado, R-343): Harold fija ahí qué va primero (14-dic-2026). Lo terminado al final.
-  return [...m.values()].sort((a, b) => (a.terminado - b.terminado) || (a.pos - b.pos));
+  const off = (T && T.offSet) || new Set();
+  return [...m.values()].sort((a, b) => (off.has(b.pid) - off.has(a.pid)) || (a.terminado - b.terminado) || (a.pos - b.pos));
 }
 const enCola = () => proyectos().filter((g) => !g.terminado);
 const estadoMueble = (x) => x.termino_en ? '✓ terminado' : x.inicio_en ? 'empezado' : '';
@@ -217,6 +273,7 @@ function tarjetaProy(g) {
       ${g.tope ? `<span class="tope">TOPE ${esc(fechaLarga(g.tope))}</span>` : ''}
       <div class="dat" style="margin-top:6px">${nombres.map((t) => '· ' + esc(t)).join('<br>')}</div>
       ${g.terminado ? '<div class="empezado">✓ Terminado</div>' : g.empezado ? `<div class="empezado">✓ Empezado${g.empezado.inicio_por ? ' por ' + esc(g.empezado.inicio_por) : ''}</div>` : ''}
+      ${(T.offSet && T.offSet.has(g.pid)) ? '<div class="empezado" style="color:#1a7a3a">✓ Guardado para ver sin internet</div>' : ''}
       <div class="gris" style="margin-top:8px;font-size:17px">${g.terminado ? 'Toca para ver lo que se hizo' : 'Toca para ver los muebles, el 3D y los planos'}</div>
     </article>`;
 }
@@ -227,16 +284,45 @@ function vProy() {
     <div class="acc" style="margin:0 0 14px">${g.planos ? `<button type="button" data-acc="planos" data-i="${g.items[0].i}">Planos (${g.planos})</button>` : '<span class="gris">Sin planos cargados</span>'}
     ${yo.rol === 'maestro' ? `<button type="button" data-acc="pedir" data-i="${g.items[0].i}">Pedir algo para este</button>` : ''}</div>
     <div id="muebles3d">${g.m3d ? '<div class="gris">Cargando el 3D…</div>' : ''}</div>`;
+  h += `<div id="offbox">${offTarjeta(g)}</div>`;
   h += '<h3 class="sec">Lo que hay que hacer</h3>';
   g.items.forEach(({ x, i }) => { h += tarjeta(x, i, true, true); });
   if (g.m3d) cargarMuebles3d(g);
+  descargaAuto(g);
   return h;
 }
+const descargando = {};
+const offGuardado = (pid) => T.offMap && T.offMap[pid];
+function offTarjeta(g) {
+  if (descargando[g.pid]) return '<div class="ubi ok"><span>Descargando para ver sin internet…</span></div>';
+  const o = offGuardado(g.pid);
+  if (o) return `<div class="ubi ok"><span>✓ Guardado para ver sin internet · ${esc(diaHora(o.descargado_en))}</span><button type="button" data-acc="descargar" data-proy="${g.pid}">Actualizar</button></div>`;
+  return `<div class="ubi"><b>Verlo sin internet</b>Descarga los planos y el 3D al celular para abrirlos donde no hay señal.<button type="button" data-acc="descargar" data-proy="${g.pid}">Descargar para ver sin internet</button></div>`;
+}
+async function descargarProy(pid, auto) {
+  if (descargando[pid]) return; descargando[pid] = true;
+  const pinta = () => { const b = document.getElementById('offbox'); if (b && proyActual === pid) b.innerHTML = offTarjeta(proyectos().find((q) => q.pid === pid) || { pid }); };
+  pinta();
+  try {
+    const g = proyectos().find((q) => q.pid === pid) || { pid };
+    await OFF.guardar(sb, pid, { numero: g.numero, cliente: g.cliente });
+    const L = await OFF.lista(); T.off = L; T.offSet = new Set(L.map((p) => p.pedido_id)); T.offMap = Object.fromEntries(L.map((p) => [p.pedido_id, p]));
+    if (!auto) toast('Listo: lo puedes ver sin internet');
+  } catch (e) { if (!auto) toast('No se pudo descargar: ' + (e.message || e), 5000); }
+  finally { descargando[pid] = false; pinta(); }
+}
+function descargaAuto(g) {
+  if (!OFF.onLine()) return;
+  const o = offGuardado(g.pid);
+  if (!o || (Date.now() - new Date(o.descargado_en)) > 3600000) descargarProy(g.pid, true);
+}
 async function cargarMuebles3d(g) {
-  const { data, error } = await sb.from('documento').select('nombre').eq('pedido_id', g.pid).eq('tipo', 'Modelo 3D').order('subido_en');
+  let data = null;
+  try { const r = await sb.from('documento').select('nombre').eq('pedido_id', g.pid).eq('tipo', 'Modelo 3D').order('subido_en'); if (!r.error) data = r.data; } catch (e) { /* sin señal */ }
+  if (!(data || []).length) data = await OFF.docs(g.pid, ['Modelo 3D']).catch(() => []);
   const el = document.getElementById('muebles3d'); if (!el || proyActual !== g.pid) return;
   const ds = (data || []).filter((d) => !/bisagra/i.test(d.nombre));
-  if (error || !ds.length) { el.innerHTML = ''; return; }
+  if (!ds.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<h3 class="sec">Ver en 3D</h3><div class="acc" style="margin:0 0 6px">${ds.map((d) => `<button type="button" class="p" data-acc="3dm" data-n="${esc(d.nombre)}" data-i="${g.items[0].i}">${esc(d.nombre.replace(/ · modelo 3D$/i, ''))}</button>`).join('')}</div>`;
 }
 function pedidosOdt() { const m = new Map(); (T.piezas || []).forEach((x) => { if (!m.has(x.pedido_id)) m.set(x.pedido_id, x.numero + ' · ' + x.cliente); }); return [...m]; }
@@ -265,6 +351,8 @@ function vInicio() {
     ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
   </div>`;
   if (T.es_admin) h = h.replace(/<\/div>\s*$/, '<button type="button" class="tile" data-ir="donde" style="grid-column:1/-1;min-height:96px"><span class="t">Dónde están</span><span class="s">Última ubicación de cada maestro</span></button></div>');
+  const guardados = proyectos().filter((g) => T.offSet && T.offSet.has(g.pid));
+  if (guardados.length) h += '<h3 class="sec">Para ver sin internet</h3>' + guardados.map(tarjetaProy).join('');
   if (haciendo.length) h += '<h3 class="sec">En lo que están</h3>' + haciendo.map(tarjetaProy).join('');
   if (proximo) h += '<h3 class="sec">Lo que sigue</h3>' + tarjetaProy(proximo);
   return h;
@@ -459,6 +547,7 @@ $('#vista').onclick = async (e) => {
     if (acc === 'ubi-si') return ubiPartir();
     if (acc === 'ubi-no') return ubiPausar();
     if (acc === 'mapa') return void window.open('https://www.google.com/maps/search/?api=1&query=' + b.dataset.ll, '_blank');
+    if (acc === 'descargar') return descargarProy(Number(b.dataset.proy));
     if (acc === 'planos') return verPlanos(x);
     if (acc === '3d') return ver3d(x);
     if (acc === '3dm') return ver3d(x, b.dataset.n);
@@ -506,8 +595,10 @@ async function cargarPdfJs() {
 }
 let urls = [];
 async function verPlanos(x) {
-  const { data: docs, error } = await sb.from('documento').select('nombre,tipo,storage_path,url').eq('pedido_id', x.pedido_id).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D']).order('subido_en');
-  if (error || !(docs || []).length) return toast(error ? error.message : 'Este pedido no tiene planos cargados');
+  let docs = null;
+  try { const r = await sb.from('documento').select('nombre,tipo,storage_path,url').eq('pedido_id', x.pedido_id).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D']).order('subido_en'); if (!r.error) docs = r.data; } catch (e) { /* sin señal */ }
+  if (!(docs || []).length) { const c = await OFF.docs(x.pedido_id, ['Plano', 'Plano de instalación', 'Dibujo 3D']).catch(() => []); if (c.length) docs = c; }
+  if (!(docs || []).length) return toast('Este pedido no tiene planos cargados' + (OFF.onLine() ? '' : ' para ver sin internet'));
   registrar('vio planos', x.pedido_id, x.id);
   const v = document.createElement('div'); v.id = 'planos';
   v.innerHTML = `<div class="barra"><select aria-label="Plano">${docs.map((d, i) => `<option value="${i}">${esc(d.nombre)}</option>`).join('')}</select><button type="button" class="p" data-imp>Imprimir</button><button type="button" data-x>Cerrar</button></div><div class="hojas"><div class="msg">Preparando el plano…</div></div>`;
@@ -520,9 +611,9 @@ async function verPlanos(x) {
     const mio = ++turno, d = docs[i]; listo = false; hojas.innerHTML = '<div class="msg">Preparando el plano…</div>';
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     try {
-      let blob;
-      if (d.storage_path) { const r = await sb.storage.from('documentos').download(d.storage_path); if (r.error) throw r.error; blob = r.data; }
-      else blob = await (await fetch(d.url)).blob();
+      let blob = d.blob || null;
+      if (!blob) { try { if (d.storage_path) { const r = await sb.storage.from('documentos').download(d.storage_path); if (r.error) throw r.error; blob = r.data; } else blob = await (await fetch(d.url)).blob(); }
+        catch (e) { blob = await OFF.blob(x.pedido_id, d.storage_path).catch(() => null); if (!blob) throw e; } }
       if (mio !== turno) return;
       if (!/pdf/i.test(blob.type) && !/\.pdf$/i.test(d.storage_path || d.url || '')) { const u = URL.createObjectURL(blob); urls.push(u); hojas.innerHTML = `<img src="${u}" alt="${esc(d.nombre)}">`; listo = true; return; }
       const lib = await cargarPdfJs(), pdf = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;

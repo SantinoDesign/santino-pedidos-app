@@ -103,6 +103,60 @@ input[type=range]{flex:1;width:0;height:42px;accent-color:var(--azul);cursor:poi
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script>
+/* Modo sin internet (Harold, 17-dic-2026): guarda los planos y el 3D de un proyecto en el celular (IndexedDB) para abrirlos
+   donde no hay señal. NO es un service worker: no toca el esqueleto de la app, así que nunca la deja «pegada». Con señal
+   siempre se baja lo último (no pegado); sin señal se lee lo guardado. Se usa igual en taller.html y en visor3d.html. */
+window.OFF = (() => {
+  const DBN = 'santino-offline', V = 1; let dbp = null;
+  function abrir() {
+    if (dbp) return dbp;
+    dbp = new Promise((ok, mal) => {
+      let r; try { r = indexedDB.open(DBN, V); } catch (e) { return mal(e); }
+      r.onupgradeneeded = () => { const db = r.result;
+        if (!db.objectStoreNames.contains('docs')) { const s = db.createObjectStore('docs', { keyPath: 'key' }); s.createIndex('pedido', 'pedido_id'); }
+        if (!db.objectStoreNames.contains('proyectos')) db.createObjectStore('proyectos', { keyPath: 'pedido_id' }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
+    });
+    return dbp;
+  }
+  const tx = async (stores, modo, fn) => { const db = await abrir(); return new Promise((ok, mal) => {
+    const t = db.transaction(stores, modo); let res; fn(t, (v) => { res = v; });
+    t.oncomplete = () => ok(res); t.onerror = () => mal(t.error); t.onabort = () => mal(t.error); }); };
+  const getAll = (store, index, valor) => tx([store], 'readonly', (t, set) => {
+    const s = index ? t.objectStore(store).index(index) : t.objectStore(store);
+    const req = index != null ? s.getAll(valor) : s.getAll(); req.onsuccess = () => set(req.result || []); });
+  async function poner(pid, meta, arr) {
+    await tx(['docs', 'proyectos'], 'readwrite', (t) => {
+      const ds = t.objectStore('docs'), req = ds.index('pedido').getAllKeys(pid);
+      req.onsuccess = () => { (req.result || []).forEach((k) => ds.delete(k)); for (const d of arr) ds.put(d); };
+      t.objectStore('proyectos').put({ ...meta, pedido_id: pid, descargado_en: new Date().toISOString(), n: arr.length });
+    });
+  }
+  async function guardar(sb, pid, meta) {
+    const { data: docs, error } = await sb.from('documento').select('nombre,tipo,storage_path,url,subido_en').eq('pedido_id', pid).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D', 'Modelo 3D']).order('subido_en');
+    if (error) throw error;
+    if (!(docs || []).length) throw new Error('No hay nada que descargar');
+    const arr = [];
+    for (const d of docs) {
+      let b;
+      if (d.storage_path) { const rr = await sb.storage.from('documentos').download(d.storage_path); if (rr.error) throw rr.error; b = rr.data; }
+      else b = await (await fetch(d.url)).blob();
+      arr.push({ key: pid + ':' + (d.storage_path || d.url), pedido_id: pid, nombre: d.nombre, tipo: d.tipo, storage_path: d.storage_path, url: d.url, subido_en: d.subido_en, blob: b });
+    }
+    await poner(pid, meta, arr);
+    return arr.length;
+  }
+  return {
+    guardar, poner,
+    lista: () => getAll('proyectos').catch(() => []),
+    docs: async (pid, tipos) => (await getAll('docs', 'pedido', pid)).filter((d) => !tipos || tipos.includes(d.tipo)).sort((a, b) => String(a.subido_en).localeCompare(String(b.subido_en))),
+    blob: async (pid, sp) => { const r = (await getAll('docs', 'pedido', pid)).find((d) => d.storage_path === sp); return r && r.blob; },
+    onLine: () => (typeof navigator !== 'undefined' ? navigator.onLine : true),
+  };
+})();
+</script>
+
 </head>
 <body>
 <main id="view"><div id="msg">Cargando el 3D…</div>
@@ -167,23 +221,39 @@ async function cargarDatos() {
   const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
   const { data: ses } = await sb.auth.getSession();
   if (!ses || !ses.session) throw new Error('SESION');
-  const [{ data: docs, error }, ped] = await Promise.all([
-    sb.from('documento').select('nombre,storage_path,url,subido_en').eq('pedido_id', pid).eq('tipo', 'Modelo 3D').order('subido_en'),
-    sb.from('v_pedido_operacion').select('numero,cliente,cliente_final').eq('id', pid).maybeSingle(),
-  ]);
-  if (error) throw error;
-  if (!(docs || []).length) throw new Error('Este pedido no tiene modelo 3D cargado');
-  const leidos = await Promise.all(docs.map(async (d) => {
-    let txt;
-    if (d.storage_path) { const r = await sb.storage.from('documentos').download(d.storage_path); if (r.error) throw r.error; txt = await r.data.text(); }
-    else txt = await (await fetch(d.url)).text();
-    return { nombre: d.nombre, datos: JSON.parse(txt) };
-  }));
-  let p = ped && ped.data;
-  if (!p) { const r = await sb.from('v_pedido').select('numero,cliente,cliente_final').eq('id', pid).maybeSingle(); p = r.data; }
   // la vista de operación no trae los pedidos en DIBUJO 3D: la app manda número y cliente en el # (no viaja al servidor)
-  const t = new URLSearchParams(location.hash.slice(1)).get('t');
-  return { titulo: p ? `${p.numero} · ${p.cliente_final || p.cliente}` : t || '', docs: leidos };
+  const tcab = new URLSearchParams(location.hash.slice(1)).get('t');
+  try {
+    const [{ data: docs, error }, ped] = await Promise.all([
+      sb.from('documento').select('nombre,storage_path,url,subido_en').eq('pedido_id', pid).eq('tipo', 'Modelo 3D').order('subido_en'),
+      sb.from('v_pedido_operacion').select('numero,cliente,cliente_final').eq('id', pid).maybeSingle(),
+    ]);
+    if (error) throw error;
+    if (!(docs || []).length) throw new Error('Este pedido no tiene modelo 3D cargado');
+    const guardar = [];
+    const leidos = await Promise.all(docs.map(async (d) => {
+      let blob;
+      if (d.storage_path) { const r = await sb.storage.from('documentos').download(d.storage_path); if (r.error) throw r.error; blob = r.data; }
+      else blob = await (await fetch(d.url)).blob();
+      guardar.push({ key: pid + ':' + (d.storage_path || d.url), pedido_id: pid, nombre: d.nombre, tipo: 'Modelo 3D', storage_path: d.storage_path, url: d.url, subido_en: d.subido_en, blob });
+      return { nombre: d.nombre, datos: JSON.parse(await blob.text()) };
+    }));
+    let p = ped && ped.data;
+    if (!p) { const r = await sb.from('v_pedido').select('numero,cliente,cliente_final').eq('id', pid).maybeSingle(); p = r.data; }
+    try { if (window.OFF) await OFF.poner(pid, { numero: p && p.numero, cliente: p && (p.cliente_final || p.cliente) }, guardar); } catch (e) { /* sin IndexedDB */ }
+    return { titulo: p ? `${p.numero} · ${p.cliente_final || p.cliente}` : tcab || '', docs: leidos };
+  } catch (e) {
+    // sin señal: leer lo que se descargó antes (Harold, 17-dic-2026)
+    if (window.OFF) {
+      const c = await OFF.docs(pid, ['Modelo 3D']).catch(() => []);
+      if (c && c.length) {
+        const leidos = await Promise.all(c.map(async (d) => ({ nombre: d.nombre, datos: JSON.parse(await d.blob.text()) })));
+        const pr = (await OFF.lista().catch(() => [])).find((x) => x.pedido_id === pid);
+        return { titulo: (pr ? pr.numero + ' · ' + pr.cliente : tcab) || '', docs: leidos };
+      }
+    }
+    throw e;
+  }
 }
 
 // ---------- escena ----------
