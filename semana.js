@@ -64,6 +64,7 @@ const SEM_CSS = `<style id="sem-css">
 .sm-det dt{color:#474747}
 .sm-det dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .sm-det p{margin:6px 0 0;white-space:pre-wrap}
+.sm-det button[data-abrir-plano]{min-height:48px;padding:0 16px;border:2px solid #0081A6;background:#0081A6;color:#fff;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
 .sm-det a{display:inline-block;margin-top:8px;color:#0081A6;font-weight:700}
 .sm-msg{padding:18px;text-align:center;color:#474747}
 .sm-err{padding:14px;color:#b3261e;font-weight:700}
@@ -84,6 +85,14 @@ function semRotulo(i, rol) {
   if (rol === 'operacion') return i.de === 'alexis' ? 'Tuyo' : i.de === 'chicos' ? i.quien : i.de === 'harold' ? 'Harold' : '';
   return i.de === 'otros' ? '' : i.quien;
 }
+/* Marcas del detalle (Harold 04 y 13-dic): [plano:<pedido_id>] y [3d:<pedido_id>] no se muestran como texto, sino como botón.
+   Plano: el visor de siempre (data-abrir-plano; en la app lo atiende app.js y en el tablero de los maestros taller.html). */
+function semNotaHtml(nota, esc) {
+  if (!nota) return '';
+  const planos = [...nota.matchAll(/\[plano:(\d+)\]/gi)].map(m => m[1]);
+  const txt = nota.replace(/\s*\[(plano|3d):\d+\]\s*/gi, ' ').trim();
+  return (txt ? `<p>${esc(txt)}</p>` : '') + planos.map(id => `<p><button type="button" class="btn primario" data-abrir-plano="${id}">📄 Ver e imprimir plano</button></p>`).join('');
+}
 function semItemHtml(i, clave, o) {
   const esc = o.esc, rot = semRotulo(i, o.rol), cls = o.rol === 'maestro' ? '' : i.de === 'alexis' ? 'a' : i.de === 'chicos' ? 'c' : i.de === 'harold' ? 'h' : 'o';   // al maestro todo le es del equipo: sin trazos
   const sub = [i.hora, i.sub].filter(Boolean).join(' · ');
@@ -96,7 +105,7 @@ function semItemHtml(i, clave, o) {
   if (i.acordada) det.push(['Acordado con el cliente', semDiaMes(i.acordada)]);
   return `<details class="sm-it ${cls} ${i.hecha ? 'hecha' : ''}" data-k="${esc(clave)}" ${SEMS.abiertas.has(clave) ? 'open' : ''}>
     <summary><div class="sm-r1"><span class="sm-etq ${semEtqClase(i.etq)}">${esc(i.etq)}</span>${sub ? `<span class="sm-sub">${esc(sub)}</span>` : ''}${rot ? `<span class="sm-rot ${rot === 'Tuyo' ? 'tuyo' : ''}">${esc(rot)}</span>` : ''}</div><div class="sm-tx">${esc(semLinea(i))}</div></summary>
-    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${i.nota ? `<p>${esc(i.nota)}</p>` : ''}${i.etq === 'Objetivo' && o.verObjetivos ? `<a href="${esc(o.verObjetivos)}" ${o.verObjetivosClic ? 'data-sem-obj="1"' : ''}>Abrir en Objetivos</a>` : ''}</div>
+    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${semNotaHtml(i.nota, esc)}${i.etq === 'Objetivo' && o.verObjetivos ? `<a href="${esc(o.verObjetivos)}" ${o.verObjetivosClic ? 'data-sem-obj="1"' : ''}>Abrir en Objetivos</a>` : ''}</div>
   </details>`;
 }
 function semDiaHtml(d, data, o) {

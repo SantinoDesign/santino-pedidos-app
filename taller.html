@@ -183,7 +183,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612202230"></script>
+<script src="semana.js?v=202612202345"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -597,6 +597,8 @@ async function cargarPdfJs() {
   return (pdfjs = window.pdfjsLib);
 }
 let urls = [];
+/* «Mi semana»: el botón de plano de un objetivo abre el mismo visor (marca [plano:<pedido_id>] en el detalle) */
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-abrir-plano]'); if (!b) return; ev.preventDefault(); verPlanos({ pedido_id: Number(b.dataset.abrirPlano) }); });
 async function verPlanos(x) {
   let docs = null;
   try { const r = await sb.from('documento').select('nombre,tipo,storage_path,url').eq('pedido_id', x.pedido_id).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D']).order('subido_en'); if (!r.error) docs = r.data; } catch (e) { /* sin señal */ }
