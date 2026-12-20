@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icono-192.png">
 <style>
 /* Tablero del maestro (13-dic-2026, migraciones 0125 y 0127). Harold: «un tablero inicial, súper simple y ameno»: órdenes de trabajo,
-   tareas, lo que el maestro pide (le salta a Alexis como tarea del día), proyectos entregados en el mes y mensajes de Harold;
+   tareas, lo que el maestro pide (le salta a Alexis como objetivo del día), proyectos entregados en el mes y mensajes de Harold;
    imprimir planos, ver el 3D y apretar «Empecé». El taller «Armado muebles» se llama «Proyectos» (Harold, 13-dic).
    Cada maestro con su usuario ve solo su taller; lo que hace queda en el registro que ve Harold.
    Nunca muestra montos, saldos, abonos ni teléfono, correo o dirección del cliente (R-327): taller_tablero no los entrega.
@@ -183,6 +183,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
+<script src="semana.js?v=202612202230"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -332,7 +333,8 @@ function ir(v, push = true) { vista = v; document.body.classList.toggle('sub', v
 function pintar() {
   if (!T) return;
   const el = $('#vista');
-  el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vista === 'donde' ? vDonde() : vInicio();
+  el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'semana' ? '<div id="sem"></div>' : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vista === 'donde' ? vDonde() : vInicio();
+  if (vista === 'semana') semanaMontar($('#sem'), { sb, esc, rol: yo.rol, grande: true, verObjetivos: '#objetivos', verObjetivosClic: () => ir('tareas') });   // «Mi semana» (semana.js, 20-dic-2026)
 }
 function vInicio() {
   const P = enCola(), hoy = T.hoy, atras = P.filter((g) => g.tope && g.tope < hoy).length;
@@ -344,8 +346,9 @@ function vInicio() {
   if (yo.rol === 'maestro') h += `<div id="ubi">${ubiTarjeta()}</div><button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
   else h += `<button class="pedir" type="button" data-ir="aviso">Escribir un mensaje al equipo</button>`;
   h += `<div class="tiles">
+    <button type="button" class="tile" data-ir="semana" style="grid-column:1/-1;min-height:96px"><span class="t">📅 Mi semana</span><span class="s">Objetivos y trabajos, día por día</span></button>
     <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
-    <button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Tareas</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>
+    <button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Objetivos</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>
     <button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${yo.rol === 'maestro' ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>
     <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Buen trabajo, equipo' : 'Este mes recién parte'}</span></button>
     ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
@@ -397,7 +400,7 @@ function vOdt() {
 }
 function vTareas() {
   const L = T.tareas || [];
-  if (!L.length) return '<div class="msg">No tienes tareas. Harold o Alexis te las dejan aquí.</div>';
+  if (!L.length) return '<div class="msg">No tienes objetivos. Harold o Alexis te los dejan aquí.</div>';
   return L.map((t) => `<article class="card"><div class="sup"><span>${esc(t.para)}</span><span>${t.hecha_en ? '<span class="estado ok">Hecha</span>' : t.fecha <= T.hoy ? '<b>Para hoy</b>' : 'Para el ' + esc(fechaLarga(t.fecha))}</span></div>
       <h2>${esc(t.titulo)}</h2>${t.detalle ? `<div class="dat" style="white-space:pre-wrap">${esc(t.detalle)}</div>` : ''}
       ${t.hecha_en ? `<div class="empezado">✓ ${t.hecha_por ? esc(t.hecha_por) + ' · ' : ''}${esc(diaHora(t.hecha_en))}</div>` : yo.rol === 'maestro' ? `<div class="acc"><button type="button" class="ya" data-acc="tarea" data-id="${t.id}">Listo, la hice</button></div>` : ''}</article>`).join('');
@@ -508,7 +511,7 @@ function formPedir(pedidoId = null) {
     <select name="pedido"><option value="">Para el taller en general</option>${peds.map(([id, t]) => `<option value="${id}" ${String(id) === String(pedidoId) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label>Algo más (opcional)</label><textarea name="nota" placeholder="Ej: se quebró la que había, marca, medida"></textarea>
     <button class="enviar" type="submit">Enviar a Alexis</button>
-    <p class="nota">Le llega a Alexis como tarea de hoy. Cuando lo resuelva, lo ves aquí en «Lo que pedí».</p>
+    <p class="nota">Le llega a Alexis como objetivo de hoy. Cuando lo resuelva, lo ves aquí en «Lo que pedí».</p>
   </form>`);
   const f = c.querySelector('form');
   f.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { const v = b.dataset.r; f.que.value = v === 'Material que faltó' ? 'Material que faltó: ' : v + ' '; f.que.focus(); });
@@ -567,7 +570,7 @@ $('#vista').onclick = async (e) => {
     if (acc === 'tarea') {
       b.disabled = true; const { error } = await sb.rpc('maestro_tarea_marcar', { p_id: Number(b.dataset.id), p_hecha: true });
       if (error) { b.disabled = false; return toast(error.message, 5000); }
-      toast('Tarea lista. Gracias'); return cargar();
+      toast('Objetivo listo. Gracias'); return cargar();
     }
     if (acc === 'anular') {
       if (!confirm('¿Ya no lo necesitas? Se le avisa a Alexis.')) return;

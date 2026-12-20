@@ -46,7 +46,7 @@ async function vehContarAlertas() {
 }
 // Número rojo de Otros: avisos de vehículos más tareas del día sin hacer (tareas.js, 16-nov-2026)
 const vehEtiquetaOtros = () => { const t = (typeof TAR !== 'undefined' && TAR.pend) || 0, n = (VEH.alertas || 0) + t;
-  return 'Otros' + (n ? ` <span class="badge-alerta" title="${[t && `${t} tarea${t > 1 ? 's' : ''} del día sin hacer`, VEH.alertas && `${VEH.alertas} aviso${VEH.alertas > 1 ? 's' : ''} de vehículos`].filter(Boolean).join(' · ')}">${n}</span>` : ''); };
+  return 'Otros' + (n ? ` <span class="badge-alerta" title="${[t && `${t} objetivo${t > 1 ? 's' : ''} sin hacer`, VEH.alertas && `${VEH.alertas} aviso${VEH.alertas > 1 ? 's' : ''} de vehículos`].filter(Boolean).join(' · ')}">${n}</span>` : ''); };
 function vehPintarBadge() { const a = document.querySelector('.nav a[href="#/otros"]'); if (a) a.innerHTML = vehEtiquetaOtros(); }
 
 async function vehAbrirPdf(path) {
@@ -66,10 +66,17 @@ async function vOtros() {
     resumen = [n('VENCIDO') && `<span class="chip urgente">${n('VENCIDO')} vencido${n('VENCIDO') > 1 ? 's' : ''}</span>`, n('POR VENCER') && `<span class="chip saldo">${n('POR VENCER')} por vencer</span>`, n('FALTA') && `<span class="chip veh-falta">${n('FALTA')} sin documento</span>`].filter(Boolean).join(' ') || '<span class="chip ok">todo al día</span>';
     resumen = `<div class="gris">${D.veh.filter(v => v.activo).length} vehículos</div><div>${resumen}</div>`;
   } catch (e) { resumen = `<div class="gris">${esc(errorDe(e))}</div>`; }
-  const tareas = typeof tarTarjeta === 'function' ? await tarTarjeta() : '';   // Tareas del día primero (16-nov-2026)
-  $('.contenido').innerHTML = `<div class="otros-modulos">${tareas}
+  const tareas = typeof tarTarjeta === 'function' ? await tarTarjeta() : '';   // Objetivos (antes «Tareas del día», 16-nov-2026)
+  const semana = typeof semTarjeta === 'function' ? await semTarjeta(sb, esc) : '';   // Mi semana primero (semana.js, 20-dic-2026)
+  $('.contenido').innerHTML = `<div class="otros-modulos">${semana}${tareas}
     <a class="modulo" href="#/otros/vehiculos"><div class="modulo-t">🚚 Vehículos</div><div class="gris">Papeles de cada vehículo, vencimientos, calendario y mantenciones</div>${resumen}</a>
   </div>`;
+}
+
+/* ---------- Mi semana (semana.js, 20-dic-2026) ---------- */
+async function vSemana() {
+  app.innerHTML = barra('#/otros') + `<div class="sub"><a href="#/otros">Otros</a> › Mi semana<span class="espacio"></span><a class="btn chico borde" href="#/otros/tareas">Objetivos</a></div><div class="contenido"><div id="sem"></div></div>`;
+  await semanaMontar($('#sem'), { sb, esc, rol: yo.rol, verObjetivos: '#/otros/tareas' });
 }
 
 /* ---------- Vehículos ---------- */

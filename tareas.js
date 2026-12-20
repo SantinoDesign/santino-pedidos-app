@@ -1,4 +1,4 @@
-/* Santino Pedidos · pestaña Otros > Tareas del día (16-nov-2026, migraciones 0106 y 0107).
+/* Santino Pedidos · pestaña Otros > Objetivos (antes «Tareas del día»: renombrada el 20-dic-2026 por Harold; la tabla sigue llamándose tarea_dia) (16-nov-2026, migraciones 0106 y 0107).
    Harold (16-nov): para el Black Friday necesita saber cuántas Venecia y estructuras hay en stock, y que Alexis lo cuente
    desde la app: "hazlo tú nomás, piensa en todo lo que conoces porque quítame tiempo".
    Una tarea = texto, fecha, responsable (o cualquiera) y hecha. Cada tarea se despliega. Tipo "conteo_stock": Alexis agrega
@@ -68,7 +68,7 @@ async function tarTarjeta() {
     const hoy = tareas.filter(t => t.fecha === h).map(t => t.titulo).concat(tarComprasDeHoy(compras).length ? ['Compras de hoy'] : []), pend = TAR.pend;
     resumen = `<div>${pend ? `<span class="chip urgente">${pend} por hacer</span>` : '<span class="chip ok">todo hecho</span>'}${hoy.length ? ` <span class="gris">${hoy.map(esc).join(' · ')}</span>` : ''}</div>`;
   } catch (e) { resumen = `<div class="gris">${esc(errorDe(e))}</div>`; }
-  return `<a class="modulo" href="#/otros/tareas"><div class="modulo-t">✅ Tareas del día</div><div class="gris">Lo que hay que hacer hoy en el taller. Toca una tarea para abrirla.</div>${resumen}</a>`;
+  return `<a class="modulo" href="#/otros/tareas"><div class="modulo-t">✅ Objetivos</div><div class="gris">Lo que hay que lograr hoy. Toca un objetivo para abrirlo.</div>${resumen}</a>`;
 }
 
 /* ---------- pantalla ---------- */
@@ -82,15 +82,15 @@ async function vTareas() {
   const deHoy = abiertas.length ? abiertas : hechasHoy;
   if (TAR.auto && deHoy.length === 1) TAR.abiertas.add(deHoy[0].id);   // la primera vez, si hay una sola, ya viene abierta
   TAR.auto = false;
-  app.innerHTML = barra('#/otros') + `<div class="sub"><a href="#/otros">Otros</a> › Tareas del día
-      <span class="espacio"></span>${tarAdmin() ? '<button class="btn chico primario" id="tar-nueva">+ Nueva tarea</button>' : ''}</div>
+  app.innerHTML = barra('#/otros') + `<div class="sub"><a href="#/otros">Otros</a> › Objetivos
+      <span class="espacio"></span><a class="btn chico borde" href="#/otros/semana">📅 Mi semana</a> ${tarAdmin() ? '<button class="btn chico primario" id="tar-nueva">+ Nuevo objetivo</button>' : ''}</div>
     <div class="contenido tar">
       <h2 class="tar-h">Hoy · ${fecha(h, true)}</h2>
       <div id="tar-hoy">${tarListaHoy(abiertas, comprasAbiertas).map(e => e.k === 'compras' ? tarComprasHtml(compras) : tarHtml(e.t, D)).join('')}</div>
-      ${abiertas.length || comprasAbiertas || hechasHoy.length || compras.length ? '' : '<div class="seccion gris">No hay tareas pendientes.</div>'}
+      ${abiertas.length || comprasAbiertas || hechasHoy.length || compras.length ? '' : '<div class="seccion gris">No hay objetivos pendientes.</div>'}
       ${hechasHoy.map(t => tarHtml(t, D)).join('')}${compras.length && !comprasAbiertas ? tarComprasHtml(compras) : ''}
       ${proximas.length ? `<h2 class="tar-h">Próximas</h2>${proximas.map(t => tarHtml(t, D)).join('')}` : ''}
-      ${hechas.length ? `<details class="tar-hechas" ${TAR.verHechas ? 'open' : ''}><summary>Hechas (últimos 30 días) · ${hechas.length}</summary>${hechas.map(t => tarHtml(t, D)).join('')}</details>` : ''}
+      ${hechas.length ? `<details class="tar-hechas" ${TAR.verHechas ? 'open' : ''}><summary>Hechos (últimos 30 días) · ${hechas.length}</summary>${hechas.map(t => tarHtml(t, D)).join('')}</details>` : ''}
     </div>`;
   const nueva = $('#tar-nueva'); if (nueva) nueva.onclick = () => tarFormTarea(null);
   const dh = $('.tar-hechas'); if (dh) dh.ontoggle = () => { TAR.verHechas = dh.open; };
@@ -148,7 +148,7 @@ function tarReagendar(t) {
     ev.preventDefault(); const f = ev.target;
     const { error } = await sb.from('tarea_dia').update({ fecha: f.fecha.value, hora: f.hora.value || null, orden: null }).eq('id', t.id);
     if (error) return aviso(errorDe(error), true);
-    cerrarModal(); aviso('Reagendada para el ' + fecha(f.fecha.value, true)); await vTareas();
+    cerrarModal(); aviso('Reagendado para el ' + fecha(f.fecha.value, true)); await vTareas();
   };
 }
 
@@ -168,9 +168,9 @@ function tarDetalleHtml(det) {
 function tarHtml(t, D) {
   const h = hoyISO(), hecha = !!t.hecha_en, atrasada = !hecha && t.fecha < h;
   const quien = t.area_taller ? 'equipo ' + esc(TAR_NOMBRE_AREA(t.area_taller)) : t.responsable_nombre ? esc(t.responsable_nombre) : 'cualquiera';
-  const estado = hecha ? `<span class="chip ok">HECHA</span>` : atrasada ? `<span class="chip urgente">ATRASADA</span>` : '';
+  const estado = hecha ? `<span class="chip ok">HECHO</span>` : atrasada ? `<span class="chip urgente">ATRASADO</span>` : '';
   const cuando = (t.fecha === h ? '' : ` · ${fecha(t.fecha, true)}`) + (t.hora ? ` · ${t.hora.slice(0, 5)}` : '');
-  const nueva = tarSinLeer(t) ? '<span class="chip tar-nueva">NUEVA</span>' : '';
+  const nueva = tarSinLeer(t) ? '<span class="chip tar-nueva">NUEVO</span>' : '';
   const lectura = tarAdmin() && t.responsable && t.responsable !== yo.id && !hecha ? (t.leida_responsable_en ? ` · leída ${fechaHora(t.leida_responsable_en)}` : ' · <b>sin leer</b>') : '';
   const n = t.tipo === 'conteo_stock' ? D.lineas.filter(l => l.tarea_id === t.id).reduce((a, l) => a + l.cantidad, 0) : 0;
   return `<details class="seccion tar-tarea ${hecha ? 'hecha' : ''}" data-tarea="${t.id}" ${TAR.abiertas.has(t.id) ? 'open' : ''}>
@@ -180,9 +180,9 @@ function tarHtml(t, D) {
       ${tarItemsHtml(t)}
       ${t.tipo === 'conteo_stock' ? tarConteoHtml(t, D) : ''}
       <div class="tar-pie">
-        ${hecha ? `<span class="gris">Hecha por ${esc(t.hecha_por_nombre || '-')} el ${fechaHora(t.hecha_en)}${t.nota_cierre ? ' · ' + esc(t.nota_cierre) : ''}</span>
+        ${hecha ? `<span class="gris">Hecho por ${esc(t.hecha_por_nombre || '-')} el ${fechaHora(t.hecha_en)}${t.nota_cierre ? ' · ' + esc(t.nota_cierre) : ''}</span>
             ${tarAdmin() || (t.hecha_por === yo.id && t.hecha_en.slice(0, 10) >= hoyISO(-1)) ? `<button class="btn chico borde" data-reabrir="${t.id}">Reabrir</button>` : ''}`
-          : tarEsMia(t) ? `<button class="btn primario" data-hecha="${t.id}">✓ Marcar hecha</button>` : `<span class="gris">Es de ${quien}</span>`}
+          : tarEsMia(t) ? `<button class="btn primario" data-hecha="${t.id}">✓ Marcar hecho</button>` : `<span class="gris">Es de ${quien}</span>`}
         <span class="espacio"></span>
         ${tarAdmin() ? `${hecha ? '' : `<button class="btn chico borde" data-reagendar="${t.id}">Reagendar</button> `}<button class="btn chico borde" data-editar="${t.id}">Editar</button> <button class="btn chico borde" data-borrar="${t.id}">Borrar</button>` : ''}
       </div>
@@ -244,11 +244,11 @@ async function tarAvisoSinLeer(h) {
   const viejo = $('.aviso-tareas'); if (viejo) viejo.remove();
   if (error) return;
   const sin = (data || []).filter(tarSinLeer); if (!sin.length) return;
-  const n = sin.length, txtN = `${n} tarea${n > 1 ? 's' : ''} sin leer`;
+  const n = sin.length, txtN = `${n} objetivo${n > 1 ? 's' : ''} sin leer`;
   const cuando = t => (t.fecha === hoyISO() ? 'hoy' : fecha(t.fecha, true)) + (t.hora ? ' ' + t.hora.slice(0, 5) : '');
   if (h !== '#/otros/tareas') {
     const d = document.createElement('div'); d.className = 'aviso-tareas no-imprimir';
-    d.innerHTML = `<span class="tar-campana">📋</span><span><b>Tienes ${txtN}</b> · ${sin.slice(0, 3).map(t => `${esc(t.titulo)} (${cuando(t)})`).join(' · ')}${n > 3 ? ' …' : ''}</span><button class="btn" id="b-ver-tareas">Ver mis tareas</button>`;
+    d.innerHTML = `<span class="tar-campana">📋</span><span><b>Tienes ${txtN}</b> · ${sin.slice(0, 3).map(t => `${esc(t.titulo)} (${cuando(t)})`).join(' · ')}${n > 3 ? ' …' : ''}</span><button class="btn" id="b-ver-tareas">Ver mis objetivos</button>`;
     const barraEl = $('.barra'); if (barraEl) barraEl.after(d); else app.prepend(d);
     $('#b-ver-tareas', d).onclick = () => { location.hash = '#/otros/tareas'; };
   }
@@ -259,11 +259,11 @@ async function tarAvisoSinLeer(h) {
   const { count } = await sb.from('tarea_lectura').select('tarea_id', { count: 'exact', head: true }).eq('perfil_id', yo.id);
   const primeraVez = !count;
   modal(`<div class="tar-ventana"><div class="tar-ventana-ico">📋</div><h2>Tienes ${txtN}</h2>
-    ${primeraVez ? `<p>Desde ahora, en <b>Otros › Tareas del día</b> vas a tener tareas y objetivos asignados. Cada uno tiene su día, y a veces su hora, para hacerlo.</p>
-      <ol><li>Ábrela para leerla completa.</li><li>Si tiene casillas, márcalas a medida que avanzas.</li><li>Al terminar, toca <b>Marcar hecha</b>.</li></ol>
-      <p class="gris">Si no puedes hacerla ese día, avísale a Harold.</p>` : ''}
+    ${primeraVez ? `<p>Desde ahora, en <b>Otros › Objetivos</b> vas a tener objetivos asignados. Cada uno tiene su día, y a veces su hora, para lograrlo.</p>
+      <ol><li>Ábrelo para leerlo completo.</li><li>Si tiene casillas, márcalas a medida que avanzas.</li><li>Al terminar, toca <b>Marcar hecho</b>.</li></ol>
+      <p class="gris">Si no puedes lograrlo ese día, avísale a Harold.</p>` : ''}
     <ul class="tar-ventana-lista">${sin.map(t => `<li><b>${esc(t.titulo)}</b><span>${cuando(t)}</span></li>`).join('')}</ul>
-    <div class="acciones"><button class="btn" id="tv-despues">Después</button><button class="btn primario" id="tv-ver">Ver mis tareas</button></div></div>`);
+    <div class="acciones"><button class="btn" id="tv-despues">Después</button><button class="btn primario" id="tv-ver">Ver mis objetivos</button></div></div>`);
   $('#tv-despues').onclick = cerrarModal;
   $('#tv-ver').onclick = () => { cerrarModal(); location.hash = '#/otros/tareas'; };
 }
@@ -408,11 +408,11 @@ function tarEventos(D) {
   $$('[data-linea]').forEach(b => b.onclick = () => { const l = D.lineas.find(x => x.id === Number(b.dataset.linea)); tarFormLinea(l); });
   $$('[data-hecha]').forEach(b => b.onclick = async () => {
     const t = tarea(b.dataset.hecha);
-    if (t.tipo === 'conteo_stock' && !t.lineas && !D.lineas.some(l => l.tarea_id === t.id) && !confirm('No hay nada contado. ¿Marcarla hecha igual?')) return;
+    if (t.tipo === 'conteo_stock' && !t.lineas && !D.lineas.some(l => l.tarea_id === t.id) && !confirm('No hay nada contado. ¿Marcarlo hecho igual?')) return;
     const faltan = (t.items || []).filter(i => !i.hecho_en).length;
-    if (faltan && !confirm(`Quedan ${faltan} casilla${faltan > 1 ? 's' : ''} sin marcar. ¿Marcarla hecha igual?`)) return;
+    if (faltan && !confirm(`Quedan ${faltan} casilla${faltan > 1 ? 's' : ''} sin marcar. ¿Marcarlo hecho igual?`)) return;
     b.disabled = true;
-    try { await rpc('tarea_marcar', { p_id: t.id, p_hecha: true, p_nota: null }); TAR.abiertas.delete(t.id); aviso('Tarea hecha. Gracias'); await vTareas(); }
+    try { await rpc('tarea_marcar', { p_id: t.id, p_hecha: true, p_nota: null }); TAR.abiertas.delete(t.id); aviso('Objetivo hecho. Gracias'); await vTareas(); }
     catch (e) { aviso(errorDe(e), true); b.disabled = false; }
   });
   $$('[data-reabrir]').forEach(b => b.onclick = async () => {
@@ -422,9 +422,9 @@ function tarEventos(D) {
   $$('[data-editar]').forEach(b => b.onclick = () => tarFormTarea(tarea(b.dataset.editar)));
   $$('[data-borrar]').forEach(b => b.onclick = async () => {
     const t = tarea(b.dataset.borrar), n = D.lineas.filter(l => l.tarea_id === t.id).length;
-    if (!confirm(`¿Borrar la tarea «${t.titulo}»?${n ? ` Se borran también sus ${n} líneas contadas.` : ''}`)) return;
+    if (!confirm(`¿Borrar el objetivo «${t.titulo}»?${n ? ` Se borran también sus ${n} líneas contadas.` : ''}`)) return;
     const { error } = await sb.from('tarea_dia').delete().eq('id', t.id); if (error) return aviso(errorDe(error), true);
-    aviso('Tarea borrada'); await vTareas(); tarContarPendientes();
+    aviso('Objetivo borrado'); await vTareas(); tarContarPendientes();
   });
 }
 
@@ -449,7 +449,7 @@ function tarFormLinea(l) {
       try {
         const fila = tarLeerLinea(f, v.grupo);
         const { data, error } = await sb.from('stock_conteo_linea').update(fila).eq('id', l.id).select('id'); if (error) throw error;
-        if (!data || !data.length) throw new Error('No se pudo guardar: la tarea ya está hecha o la línea es de otra persona');
+        if (!data || !data.length) throw new Error('No se pudo guardar: el objetivo ya está hecho o la línea es de otra persona');
         cerrarModal(); aviso('Corregido'); vTareas();
       } catch (e) { aviso(errorDe(e), true); }
     };
@@ -463,14 +463,14 @@ function tarFormTarea(t) {
   const PERSONAS = [['', 'Cualquiera'], [yo.id, yo.nombre.split(' ')[0]], [TAR_ALEXIS, 'Alexis'],
     ...areas.map(a => ['area:' + a, 'Equipo ' + TAR_NOMBRE_AREA(a) + ' (todos)']), ...(TAR.maestros || []).map(m => [m.id, m.nombre.split(' ')[0] + ' (' + TAR_NOMBRE_AREA(m.area_taller) + ')'])];
   const x = t ? { ...t, responsable: t.area_taller ? 'area:' + t.area_taller : t.responsable } : { fecha: hoyISO(), tipo: 'texto', responsable: PERSONAS[2][0] };
-  modal(`<h2>${t ? 'Editar tarea' : 'Nueva tarea'}</h2><form id="f-tarea" class="campos tar-campos-tarea">
+  modal(`<h2>${t ? 'Editar objetivo' : 'Nuevo objetivo'}</h2><form id="f-tarea" class="campos tar-campos-tarea">
     <label class="campo ancho">Qué hay que hacer <input name="titulo" value="${esc(x.titulo || '')}" required placeholder="Ej. Ordenar las cubiertas de pino"></label>
     <label class="campo ancho">Detalle (opcional) <textarea name="detalle" placeholder="Cómo hacerlo, para qué es">${esc(x.detalle || '')}</textarea></label>
     <label class="campo ancho">Casillas para marcar (opcional, una por línea) <textarea name="items" placeholder="Vesto Morel 18 mm&#10;Durolac">${esc((x.items || []).map(i => i.texto).join('\n'))}</textarea></label>
     <label class="campo">Día <input type="date" name="fecha" value="${esc(x.fecha)}" required></label>
     <label class="campo">Hora (opcional) <input type="time" name="hora" value="${esc((x.hora || '').slice(0, 5))}"></label>
     <label class="campo">Quién <select name="responsable">${PERSONAS.map(([id, n]) => `<option value="${id}" ${String(x.responsable || '') === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-    <label class="campo">Tipo <select name="tipo"><option value="texto" ${x.tipo === 'texto' ? 'selected' : ''}>Tarea simple</option><option value="conteo_stock" ${x.tipo === 'conteo_stock' ? 'selected' : ''}>Conteo de stock de mesas</option></select></label>
+    <label class="campo">Tipo <select name="tipo"><option value="texto" ${x.tipo === 'texto' ? 'selected' : ''}>Objetivo simple</option><option value="conteo_stock" ${x.tipo === 'conteo_stock' ? 'selected' : ''}>Conteo de stock de mesas</option></select></label>
     <div class="acciones ancho"><button type="button" class="btn" id="tt-cerrar">Cancelar</button><button class="btn primario" type="submit">Guardar</button></div></form>`, 'ancha');
   const f = $('#f-tarea');
   f.tipo.onchange = () => { if (f.tipo.value === 'conteo_stock' && !f.titulo.value) f.titulo.value = 'Conteo de stock de mesas'; };
@@ -486,6 +486,6 @@ function tarFormTarea(t) {
     if (borrar.length) { const e = await sb.from('tarea_item').delete().in('id', borrar); if (e.error) return aviso(errorDe(e.error), true); }
     const agregar = nuevas.map((texto, k) => ({ tarea_id: id, texto, orden: k + 1 })).filter(x => !antes.some(i => i.texto === x.texto));
     if (agregar.length) { const e = await sb.from('tarea_item').insert(agregar); if (e.error) return aviso(errorDe(e.error), true); }
-    cerrarModal(); aviso(t ? 'Tarea guardada' : 'Tarea creada'); await vTareas(); tarContarPendientes();
+    cerrarModal(); aviso(t ? 'Objetivo guardado' : 'Objetivo creado'); await vTareas(); tarContarPendientes();
   };
 }
