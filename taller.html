@@ -152,12 +152,14 @@ window.OFF = (() => {
     const { data: docs, error } = await sb.from('documento').select('nombre,tipo,storage_path,url,subido_en').eq('pedido_id', pid).in('tipo', ['Plano', 'Plano de instalación', 'Dibujo 3D', 'Modelo 3D']).order('subido_en');
     if (error) throw error;
     if (!(docs || []).length) throw new Error('No hay nada que descargar');
-    const arr = [];
+    const arr = []; let total = 0; const TOPE = 80 * 1024 * 1024;
     for (const d of docs) {
       let b;
       if (d.storage_path) { const rr = await sb.storage.from('documentos').download(d.storage_path); if (rr.error) throw rr.error; b = rr.data; }
       else b = await (await fetch(d.url)).blob();
       arr.push({ key: pid + ':' + (d.storage_path || d.url), pedido_id: pid, nombre: d.nombre, tipo: d.tipo, storage_path: d.storage_path, url: d.url, subido_en: d.subido_en, blob: b });
+      total += (b && b.size) || 0;
+      if (total > TOPE) throw new Error('Pesa mucho');   // si pesa demasiado, no se guarda en el celular (Harold, 20-dic-2026)
     }
     await poner(pid, meta, arr);
     return arr.length;
@@ -183,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612202345"></script>
+<script src="semana.js?v=202612210004"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -274,7 +276,6 @@ function tarjetaProy(g) {
       ${g.tope ? `<span class="tope">TOPE ${esc(fechaLarga(g.tope))}</span>` : ''}
       <div class="dat" style="margin-top:6px">${nombres.map((t) => '· ' + esc(t)).join('<br>')}</div>
       ${g.terminado ? '<div class="empezado">✓ Terminado</div>' : g.empezado ? `<div class="empezado">✓ Empezado${g.empezado.inicio_por ? ' por ' + esc(g.empezado.inicio_por) : ''}</div>` : ''}
-      ${(T.offSet && T.offSet.has(g.pid)) ? '<div class="empezado" style="color:#1a7a3a">✓ Guardado para ver sin internet</div>' : ''}
       <div class="gris" style="margin-top:8px;font-size:17px">${g.terminado ? 'Toca para ver lo que se hizo' : 'Toca para ver los muebles, el 3D y los planos'}</div>
     </article>`;
 }
@@ -285,7 +286,6 @@ function vProy() {
     <div class="acc" style="margin:0 0 14px">${g.planos ? `<button type="button" data-acc="planos" data-i="${g.items[0].i}">Planos (${g.planos})</button>` : '<span class="gris">Sin planos cargados</span>'}
     ${yo.rol === 'maestro' ? `<button type="button" data-acc="pedir" data-i="${g.items[0].i}">Pedir algo para este</button>` : ''}</div>
     <div id="muebles3d">${g.m3d ? '<div class="gris">Cargando el 3D…</div>' : ''}</div>`;
-  h += `<div id="offbox">${offTarjeta(g)}</div>`;
   h += '<h3 class="sec">Lo que hay que hacer</h3>';
   g.items.forEach(({ x, i }) => { h += tarjeta(x, i, true, true); });
   if (g.m3d) cargarMuebles3d(g);
@@ -300,7 +300,7 @@ function offTarjeta(g) {
   if (o) return `<div class="ubi ok"><span>✓ Guardado para ver sin internet · ${esc(diaHora(o.descargado_en))}</span><button type="button" data-acc="descargar" data-proy="${g.pid}">Actualizar</button></div>`;
   return `<div class="ubi"><b>Verlo sin internet</b>Descarga los planos y el 3D al celular para abrirlos donde no hay señal.<button type="button" data-acc="descargar" data-proy="${g.pid}">Descargar para ver sin internet</button></div>`;
 }
-async function descargarProy(pid, auto) {
+async function descargarProy(pid, auto, silencioso) {
   if (descargando[pid]) return; descargando[pid] = true;
   const pinta = () => { const b = document.getElementById('offbox'); if (b && proyActual === pid) b.innerHTML = offTarjeta(proyectos().find((q) => q.pid === pid) || { pid }); };
   pinta();
@@ -309,13 +309,14 @@ async function descargarProy(pid, auto) {
     await OFF.guardar(sb, pid, { numero: g.numero, cliente: g.cliente });
     const L = await OFF.lista(); T.off = L; T.offSet = new Set(L.map((p) => p.pedido_id)); T.offMap = Object.fromEntries(L.map((p) => [p.pedido_id, p]));
     if (!auto) toast('Listo: lo puedes ver sin internet');
-  } catch (e) { if (!auto) toast('No se pudo descargar: ' + (e.message || e), 5000); }
+  } catch (e) { if (silencioso) offSaltar.add(pid); if (!auto) toast('No se pudo descargar: ' + (e.message || e), 5000); }
   finally { descargando[pid] = false; pinta(); }
 }
+const offSaltar = new Set(); let offCola = Promise.resolve();
 function descargaAuto(g) {
-  if (!OFF.onLine()) return;
+  if (!OFF.onLine() || offSaltar.has(g.pid)) return;
   const o = offGuardado(g.pid);
-  if (!o || (Date.now() - new Date(o.descargado_en)) > 3600000) descargarProy(g.pid, true);
+  if (!o || (Date.now() - new Date(o.descargado_en)) > 3600000) offCola = offCola.then(() => descargarProy(g.pid, true, true)).catch(() => {});   // de a uno, sin avisos
 }
 async function cargarMuebles3d(g) {
   let data = null;
@@ -343,19 +344,17 @@ function vInicio() {
   const mes = MESL[Number(T.mes) - 1];
   let h = '';
   (T.avisos || []).forEach((a) => { h += `<div class="aviso"><b>Mensaje de Harold</b>${esc(a.texto)}</div>`; });
-  if (yo.rol === 'maestro') h += `<div id="ubi">${ubiTarjeta()}</div><button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
+  if (yo.rol === 'maestro') h += `<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
   else h += `<button class="pedir" type="button" data-ir="aviso">Escribir un mensaje al equipo</button>`;
   h += `<div class="tiles">
     <button type="button" class="tile" data-ir="semana" style="grid-column:1/-1;min-height:96px"><span class="t">📅 Mi semana</span><span class="s">Objetivos y trabajos, día por día</span></button>
     <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
     <button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Objetivos</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>
     <button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${yo.rol === 'maestro' ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>
-    <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Buen trabajo, equipo' : 'Este mes recién parte'}</span></button>
+    <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Vamos por más' : 'Este mes recién parte'}</span></button>
     ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
   </div>`;
-  if (T.es_admin) h = h.replace(/<\/div>\s*$/, '<button type="button" class="tile" data-ir="donde" style="grid-column:1/-1;min-height:96px"><span class="t">Dónde están</span><span class="s">Última ubicación de cada maestro</span></button></div>');
-  const guardados = proyectos().filter((g) => T.offSet && T.offSet.has(g.pid));
-  if (guardados.length) h += '<h3 class="sec">Para ver sin internet</h3>' + guardados.map(tarjetaProy).join('');
+  enCola().slice(0, 4).forEach(descargaAuto);   // planos y 3D de lo que viene se bajan solos al celular (Harold, 20-dic-2026), sin avisos
   if (haciendo.length) h += '<h3 class="sec">En lo que están</h3>' + haciendo.map(tarjetaProy).join('');
   if (proximo) h += '<h3 class="sec">Lo que sigue</h3>' + tarjetaProy(proximo);
   return h;
@@ -670,7 +669,7 @@ $('#area').onchange = () => { ir('inicio', false); cargar(); };
   if (yo.rol !== 'maestro') { document.body.classList.add('adm'); const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Armado muebles'; }
   await cargar();
   registrar('abrió el tablero');
-  ubiInicio();
+  /* Ubicación desactivada (Harold, 20-dic-2026: «elimina el tema de la ubicación»): ya no se pide, no se manda ni se muestra. */
   if (T && T.es_admin && location.hash === '#donde') ir('donde');
 })().catch((e) => { $('#vista').innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; });
 }

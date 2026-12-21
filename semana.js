@@ -49,6 +49,9 @@ const SEM_CSS = `<style id="sem-css">
 .sm-it.h::before{background:#474747}
 .sm-it.o::before{background:#d4d4d4;width:3px}
 .sm-etq{font-size:.7em;font-weight:800;text-transform:uppercase;letter-spacing:.02em;border-radius:7px;padding:2px 7px;white-space:nowrap;border:1.5px solid #474747;color:#474747;background:#fff}
+.sm-ir{margin:2px 0 8px;text-align:right}
+.sm-ir a{font-weight:700;color:#0081A6}
+.sm-etq.n{min-width:1.9em;text-align:center;padding:2px 6px}
 .sm-etq.d{border-color:#0081A6;color:#0081A6}
 .sm-etq.i{background:#0081A6;border-color:#0081A6;color:#fff}
 .sm-etq.t{background:#474747;border-color:#474747;color:#fff}
@@ -93,7 +96,7 @@ function semNotaHtml(nota, esc) {
   const txt = nota.replace(/\s*\[(plano|3d):\d+\]\s*/gi, ' ').trim();
   return (txt ? `<p>${esc(txt)}</p>` : '') + planos.map(id => `<p><button type="button" class="btn primario" data-abrir-plano="${id}">📄 Ver e imprimir plano</button></p>`).join('');
 }
-function semItemHtml(i, clave, o) {
+function semItemHtml(i, clave, o, num) {
   const esc = o.esc, rot = semRotulo(i, o.rol), cls = o.rol === 'maestro' ? '' : i.de === 'alexis' ? 'a' : i.de === 'chicos' ? 'c' : i.de === 'harold' ? 'h' : 'o';   // al maestro todo le es del equipo: sin trazos
   const sub = [i.hora, i.sub].filter(Boolean).join(' · ');
   const det = [];
@@ -104,8 +107,8 @@ function semItemHtml(i, clave, o) {
   if (i.hora) det.push(['Hora', i.hora]);
   if (i.acordada) det.push(['Acordado con el cliente', semDiaMes(i.acordada)]);
   return `<details class="sm-it ${cls} ${i.hecha ? 'hecha' : ''}" data-k="${esc(clave)}" ${SEMS.abiertas.has(clave) ? 'open' : ''}>
-    <summary><div class="sm-r1"><span class="sm-etq ${semEtqClase(i.etq)}">${esc(i.etq)}</span>${sub ? `<span class="sm-sub">${esc(sub)}</span>` : ''}${rot ? `<span class="sm-rot ${rot === 'Tuyo' ? 'tuyo' : ''}">${esc(rot)}</span>` : ''}</div><div class="sm-tx">${esc(semLinea(i))}</div></summary>
-    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${semNotaHtml(i.nota, esc)}${i.etq === 'Objetivo' && o.verObjetivos ? `<a href="${esc(o.verObjetivos)}" ${o.verObjetivosClic ? 'data-sem-obj="1"' : ''}>Abrir en Objetivos</a>` : ''}</div>
+    <summary><div class="sm-r1"><span class="sm-etq ${semEtqClase(i.etq)}${num ? ' n' : ''}" ${num ? `aria-label="Objetivo ${num}"` : ''}>${num ? num : esc(i.etq)}</span>${sub ? `<span class="sm-sub">${esc(sub)}</span>` : ''}${rot ? `<span class="sm-rot ${rot === 'Tuyo' ? 'tuyo' : ''}">${esc(rot)}</span>` : ''}</div><div class="sm-tx">${esc(semLinea(i))}</div></summary>
+    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${semNotaHtml(i.nota, esc)}</div>
   </details>`;
 }
 function semDiaHtml(d, data, o) {
@@ -116,7 +119,7 @@ function semDiaHtml(d, data, o) {
   const abierta = pasado ? SEMS.abiertas.has('d' + d.fecha) : !SEMS.cerradas.has(d.fecha);   // lo pasado va plegado
   return `<details class="sm-dia ${hoy ? 'hoy' : pasado ? 'pasado' : ''}" data-d="${d.fecha}" ${abierta ? 'open' : ''}>
     <summary>${esc(dia)} ${semDate(d.fecha).getDate()}${hoy ? ' <span class="h">HOY</span>' : ''}<span class="n">${items.length || '–'}</span></summary>
-    ${items.length ? items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o)).join('') : '<div class="sm-libre">Nada agendado</div>'}
+    ${items.length ? (() => { let n = 0; return items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })() : '<div class="sm-libre">Nada agendado</div>'}
   </details>`;
 }
 async function semanaMontar(el, o) {
@@ -134,6 +137,7 @@ async function semanaMontar(el, o) {
       <div class="sm-rango">${semDiaMes(data.desde)} – ${semDiaMes(data.hasta)}<small>${esAct ? 'Esta semana' : data.desde > data.hoy ? 'Semana siguiente' : 'Semana pasada'}</small></div>
       ${esAct ? '' : '<button type="button" class="hoy" data-sem="hoy">Hoy</button>'}<button type="button" data-sem="7" aria-label="Semana siguiente">›</button></div>
     ${data.rol === 'admin' ? `<div class="sm-filtro">${personas.map(p => `<button type="button" data-f="${p}" class="${SEMS.filtro === p ? 'on' : ''}">${p === 'todos' ? 'Todos' : p}</button>`).join('')}</div>` : ''}
+    ${o.verObjetivos && (data.dias || []).some(d => d.items.some(i => i.etq === 'Objetivo')) ? `<div class="sm-ir"><a href="${esc(o.verObjetivos)}" ${o.verObjetivosClic ? 'data-sem-obj="1"' : ''}>Marcar hechos</a></div>` : ''}
     ${total ? (data.dias || []).map(d => semDiaHtml(d, data, o)).join('') : '<div class="sm-msg">No hay nada agendado esta semana.</div>'}
   </div>`;
   el.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { SEMS.desde = b.dataset.sem === 'hoy' ? null : semSumar(data.desde, Number(b.dataset.sem)); semanaMontar(el, o); });
