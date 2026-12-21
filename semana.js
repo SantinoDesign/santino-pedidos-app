@@ -50,8 +50,12 @@ const SEM_CSS = `<style id="sem-css">
 .sm-it.o::before{background:#d4d4d4;width:3px}
 .sm-etq{font-size:.7em;font-weight:800;text-transform:uppercase;letter-spacing:.02em;border-radius:7px;padding:2px 7px;white-space:nowrap;border:1.5px solid #474747;color:#474747;background:#fff}
 .sm-dia .fe{font-size:.75em;font-weight:800;color:#0081A6;margin-left:6px;white-space:nowrap}
-.sm-ir{margin:2px 0 8px;text-align:right}
-.sm-ir a{font-weight:700;color:#0081A6}
+.sm-eqp>summary{list-style:none;cursor:pointer;padding:10px 14px;font-weight:700;color:#474747;border-top:1.5px solid #e4e4e4;background:#fafafa}
+.sm-eqp>summary::-webkit-details-marker{display:none}
+.sm-eqp>summary::after{content:' ▾'}
+.sm-eqp[open]>summary::after{content:' ▴'}
+.sm-err2{color:#474747;font-weight:600}
+.sm-det button[data-sem-hecho]{min-height:48px;padding:0 18px;border:2px solid #0081A6;background:#fff;color:#0081A6;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
 .sm-etq.n{min-width:1.9em;text-align:center;padding:2px 6px}
 .sm-etq.d{border-color:#0081A6;color:#0081A6}
 .sm-etq.i{background:#0081A6;border-color:#0081A6;color:#fff}
@@ -77,7 +81,7 @@ const SEM_CSS = `<style id="sem-css">
 function semFiltroOk(i, f) {
   if (f === 'todos') return true;
   if (i.quien === f) return true;
-  return i.de === 'chicos' && (f === 'Chicos' || ((f === 'Alex' || f === 'Amador') && i.quien === 'Chicos'));
+  return i.de === 'chicos' && (f === 'Modelistas' || ((f === 'Alex' || f === 'Amador') && i.quien === 'Modelistas'));
 }
 /* Feriados de Chile que importan al taller (los mismos de 00_Config/scripts/calendario_taller.py; se agregan cuando Harold los confirma) */
 const SEM_FERIADOS = { '2026-12-08': 'Inmaculada', '2026-12-25': 'Navidad', '2027-01-01': 'Año Nuevo', '2027-03-26': 'Viernes Santo', '2027-03-27': 'Sábado Santo' };
@@ -107,7 +111,7 @@ function semLinea(i) {
 function semEtqClase(e) { return e === 'Instalación' ? 'i' : e === 'Taller' ? 't' : e === 'Objetivo' ? '' : 'd'; }
 function semRotulo(i, rol) {
   if (rol === 'maestro') return '';
-  if (rol === 'operacion') return i.de === 'alexis' ? 'Tuyo' : i.de === 'chicos' ? i.quien : i.de === 'harold' ? 'Harold' : '';
+  if (rol === 'operacion') return i.de === 'alexis' ? '' : i.de === 'chicos' ? i.quien : i.de === 'harold' ? 'Harold' : '';
   return i.de === 'otros' ? '' : i.quien;
 }
 /* Marcas del detalle (Harold 04 y 13-dic): [plano:<pedido_id>] y [3d:<pedido_id>] no se muestran como texto, sino como botón.
@@ -130,18 +134,21 @@ function semItemHtml(i, clave, o, num) {
   if (i.acordada) det.push(['Acordado con el cliente', semDiaMes(i.acordada)]);
   return `<details class="sm-it ${cls} ${i.hecha ? 'hecha' : ''}" data-k="${esc(clave)}" ${SEMS.abiertas.has(clave) ? 'open' : ''}>
     <summary><div class="sm-r1"><span class="sm-etq ${semEtqClase(i.etq)}${num ? ' n' : ''}" ${num ? `aria-label="Objetivo ${num}"` : ''}>${num ? num : esc(i.etq)}</span>${sub ? `<span class="sm-sub">${esc(sub)}</span>` : ''}${rot ? `<span class="sm-rot ${rot === 'Tuyo' ? 'tuyo' : ''}">${esc(rot)}</span>` : ''}</div><div class="sm-tx">${esc(semLinea(i))}</div></summary>
-    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${semNotaHtml(i.nota, esc)}</div>
+    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${semNotaHtml(i.nota, esc)}${i.etq === 'Objetivo' && i.id && i.puede && !i.hecha ? `<p><button type="button" class="btn primario" data-sem-hecho="${i.id}">✓ Hecho</button></p>` : ''}</div>
   </details>`;
 }
 function semDiaHtml(d, data, o) {
   const esc = o.esc, hoy = d.fecha === data.hoy, pasado = d.fecha < data.hoy;
-  let items = semFusionar((d.items || []).filter(i => semFiltroOk(i, SEMS.filtro)));
-  if (o.rol === 'operacion') items = items.map((x, k) => [x, k]).sort((a, b) => ((a[0].de !== 'alexis') - (b[0].de !== 'alexis')) || a[1] - b[1]).map(x => x[0]);   // lo de Alexis primero
+  let items = semFusionar((d.items || []).filter(i => (!o.soloEquipo || i.de === 'chicos') && semFiltroOk(i, SEMS.filtro)));
+  // Alexis: su día completo arriba y, plegado debajo, lo de los modelistas (Harold, 21-dic-2026: «la lista de Alexis…»); sus números cuentan solo lo suyo
+  let otros = [];
+  if (o.rol === 'operacion') { otros = items.filter(x => x.de !== 'alexis'); items = items.filter(x => x.de === 'alexis'); }
   const dia = SEM_DIAS[(semDate(d.fecha).getDay() + 6) % 7];
   const abierta = pasado ? SEMS.abiertas.has('d' + d.fecha) : !SEMS.cerradas.has(d.fecha);   // lo pasado va plegado
   return `<details class="sm-dia ${hoy ? 'hoy' : pasado ? 'pasado' : ''}" data-d="${d.fecha}" ${abierta ? 'open' : ''}>
     <summary>${esc(dia)} ${semDate(d.fecha).getDate()}${hoy ? ' <span class="h">HOY</span>' : ''}${SEM_FERIADOS[d.fecha] ? ` <span class="fe">Feriado · ${esc(SEM_FERIADOS[d.fecha])}</span>` : ''}<span class="n">${items.length || '–'}</span></summary>
-    ${items.length ? (() => { let n = 0; return items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })() : '<div class="sm-libre">Nada agendado</div>'}
+    ${items.length ? (() => { let n = 0; return items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })() : otros.length ? '' : '<div class="sm-libre">Nada agendado</div>'}
+    ${otros.length ? `<details class="sm-eqp" data-g="${d.fecha}" ${SEMS.abiertas.has('g' + d.fecha) ? 'open' : ''}><summary>Modelistas · ${otros.length}</summary>${(() => { let n = 0; return otros.map((i, k) => semItemHtml(i, d.fecha + '|m' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })()}</details>` : ''}
   </details>`;
 }
 async function semanaMontar(el, o) {
@@ -152,24 +159,30 @@ async function semanaMontar(el, o) {
   const res = await o.sb.rpc('semana_plan', { p_desde: SEMS.desde });
   if (res.error) { el.innerHTML = `<div class="sm"><div class="sm-err">${esc(res.error.message || 'No se pudo cargar la semana')}</div></div>`; return; }
   const data = res.data, esAct = data.desde <= data.hoy && data.hoy <= data.hasta;
-  const personas = ['todos', 'Alexis', 'Chicos', 'Alex', 'Amador', 'Harold'];
-  const total = (data.dias || []).reduce((a, d) => a + d.items.length, 0);
+  const personas = o.soloEquipo ? ['todos', 'Alex', 'Amador'] : ['todos', 'Alexis', 'Modelistas', 'Alex', 'Amador', 'Harold'];
+  const total = (data.dias || []).reduce((a, d) => a + d.items.filter(i => !o.soloEquipo || i.de === 'chicos').length, 0);
   el.innerHTML = `<div class="sm">
     <div class="sm-nav"><button type="button" data-sem="-7" aria-label="Semana anterior">‹</button>
       <div class="sm-rango">${semDiaMes(data.desde)} – ${semDiaMes(data.hasta)}<small>${esAct ? 'Esta semana' : data.desde > data.hoy ? 'Semana siguiente' : 'Semana pasada'}</small></div>
       ${esAct ? '' : '<button type="button" class="hoy" data-sem="hoy">Hoy</button>'}<button type="button" data-sem="7" aria-label="Semana siguiente">›</button></div>
     ${data.rol === 'admin' ? `<div class="sm-filtro">${personas.map(p => `<button type="button" data-f="${p}" class="${SEMS.filtro === p ? 'on' : ''}">${p === 'todos' ? 'Todos' : p}</button>`).join('')}</div>` : ''}
-    ${o.verObjetivos && (data.dias || []).some(d => d.items.some(i => i.etq === 'Objetivo')) ? `<div class="sm-ir"><a href="${esc(o.verObjetivos)}" ${o.verObjetivosClic ? 'data-sem-obj="1"' : ''}>Marcar hechos</a></div>` : ''}
     ${total ? (data.dias || []).map(d => semDiaHtml(d, data, o)).join('') : '<div class="sm-msg">No hay nada agendado esta semana.</div>'}
   </div>`;
   el.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { SEMS.desde = b.dataset.sem === 'hoy' ? null : semSumar(data.desde, Number(b.dataset.sem)); semanaMontar(el, o); });
   el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { SEMS.filtro = b.dataset.f; semanaMontar(el, o); });
+  el.querySelectorAll('details.sm-eqp').forEach(d => d.ontoggle = () => { d.open ? SEMS.abiertas.add('g' + d.dataset.g) : SEMS.abiertas.delete('g' + d.dataset.g); });
   el.querySelectorAll('details.sm-it').forEach(d => d.ontoggle = () => { d.open ? SEMS.abiertas.add(d.dataset.k) : SEMS.abiertas.delete(d.dataset.k); });
   el.querySelectorAll('details.sm-dia').forEach(d => d.ontoggle = () => {
     const f = d.dataset.d, pasado = f < data.hoy;
     if (pasado) { d.open ? SEMS.abiertas.add('d' + f) : SEMS.abiertas.delete('d' + f); } else { d.open ? SEMS.cerradas.delete(f) : SEMS.cerradas.add(f); }
   });
-  if (o.verObjetivosClic) el.querySelectorAll('[data-sem-obj]').forEach(a => a.onclick = ev => { ev.preventDefault(); o.verObjetivosClic(); });
+  // «Hecho» se marca ahí mismo, en la tarjeta (Harold, 21-dic-2026: «Marcar hechos» llevaba a otra pantalla sin sentido)
+  el.querySelectorAll('[data-sem-hecho]').forEach(b => b.onclick = async () => {
+    b.disabled = true; const t0 = b.textContent; b.textContent = 'Guardando…';
+    const { error } = await o.sb.rpc(data.rol === 'maestro' ? 'maestro_tarea_marcar' : 'tarea_marcar', data.rol === 'maestro' ? { p_id: Number(b.dataset.semHecho), p_hecha: true } : { p_id: Number(b.dataset.semHecho), p_hecha: true, p_nota: null });
+    if (error) { b.disabled = false; b.textContent = t0; b.insertAdjacentHTML('afterend', `<span class="sm-err2"> ${esc(error.message)}</span>`); return; }
+    if (o.alMarcar) o.alMarcar(); else semanaMontar(el, o);
+  });
 }
 /* Tarjeta de Otros: cuántas cosas hay hoy */
 async function semTarjeta(sb, esc) {

@@ -185,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612210134"></script>
+<script src="semana.js?v=202612210212"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -335,7 +335,7 @@ function pintar() {
   if (!T) return;
   const el = $('#vista');
   el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'semana' ? '<div id="sem"></div>' : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vista === 'donde' ? vDonde() : vInicio();
-  if (vista === 'semana') semanaMontar($('#sem'), { sb, esc, rol: yo.rol, grande: true, verObjetivos: '#objetivos', verObjetivosClic: () => ir('tareas') });   // «Mi semana» (semana.js, 20-dic-2026)
+  if (vista === 'semana') semanaMontar($('#sem'), { sb, esc, rol: yo.rol, grande: true, soloEquipo: yo.rol !== 'maestro', alMarcar: () => cargar() });   // «Mi semana» (semana.js, 20-dic-2026)
 }
 function vInicio() {
   const P = enCola(), hoy = T.hoy, atras = P.filter((g) => g.tope && g.tope < hoy).length;
