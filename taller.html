@@ -185,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612210311"></script>
+<script src="semana.js?v=202612210322"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -335,6 +335,7 @@ function pintar() {
   if (!T) return;
   const el = $('#vista');
   el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'semana' ? '<div id="sem"></div>' : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vista === 'donde' ? vDonde() : vInicio();
+  window.SEM_PEDIR = yo.rol === 'maestro';   // el botón [pedir:…] de un objetivo solo sale a los mueblistas
   if (vista === 'semana') semanaMontar($('#sem'), { sb, esc, rol: yo.rol, grande: true, soloEquipo: yo.rol !== 'maestro', alMarcar: () => cargar() });   // «Mi semana» (semana.js, 20-dic-2026)
 }
 function vInicio() {
@@ -496,8 +497,9 @@ function capa(titulo, cuerpo) {
   return c;
 }
 const RAPIDOS = ['Fresa', 'Broca', 'Tornillos', 'Tapacanto', 'Bisagras', 'Correderas', 'Cola', 'Lija', 'Material que faltó'];
-function formPedir(pedidoId = null) {
-  const peds = pedidosOdt();
+function formPedir(pedidoId = null, titulo = '') {
+  const peds = [...pedidosOdt()];
+  if (pedidoId && titulo && !peds.some(([id]) => String(id) === String(pedidoId))) peds.unshift([pedidoId, titulo]);   // proyecto ya terminado que se está embalando (21-dic-2026)
   const c = capa('Pedir algo que falta', `<form autocomplete="off">
     <label>¿Qué necesitas?</label>
     <div class="rapidos">${RAPIDOS.map((r) => `<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
@@ -510,7 +512,7 @@ function formPedir(pedidoId = null) {
     <select name="pedido"><option value="">Para el taller en general</option>${peds.map(([id, t]) => `<option value="${id}" ${String(id) === String(pedidoId) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label>Algo más (opcional)</label><textarea name="nota" placeholder="Ej: se quebró la que había, marca, medida"></textarea>
     <button class="enviar" type="submit">Enviar a Alexis</button>
-    <p class="nota">Le llega a Alexis como objetivo de hoy. Cuando lo resuelva, lo ves aquí en «Lo que pedí».</p>
+    <p class="nota">Le llega a Alexis al tiro, en sus objetivos de hoy.</p>
   </form>`);
   const f = c.querySelector('form');
   f.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { const v = b.dataset.r; f.que.value = v === 'Material que faltó' ? 'Material que faltó: ' : v + ' '; f.que.focus(); });
@@ -540,6 +542,7 @@ function formAviso() {
 
 // ---------- clics ----------
 $('#vista').onclick = async (e) => {
+  const pd = e.target.closest('[data-pedir]'); if (pd) return formPedir(Number(pd.dataset.pedir), pd.dataset.pedirT);   // desde un objetivo
   const irA = e.target.closest('[data-ir]');
   if (irA) { const v = irA.dataset.ir; if (v === 'pedir') return formPedir(); if (v === 'aviso') return formAviso(); return ir(v); }
   const b = e.target.closest('button[data-acc]');

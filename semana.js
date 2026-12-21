@@ -159,6 +159,7 @@ function semRotulo(i, rol) {
      «Llevar:» (línea que termina en dos puntos) = subtítulo · «- cosa» = viñeta · «1. paso» = paso numerado
      [mapa:Dirección escrita] o [mapa:Dirección escrita|lo que se busca en el mapa] = dirección con botones de Google Maps y Waze
      [dir:Dirección] = dirección escrita sin botones, cuando el mapa no la reconoce bien
+     [pedir:<pedido_id>|N° · Cliente] = botón «Pedir algo que falta» con el proyecto ya elegido, solo en el tablero de los mueblistas
      [llamar:Nombre|+569…] = botón de llamada · [aviso:fragil] = imprime los avisos FRÁGIL · [plano:id] y [3d:id] = visores · [pedido:N°] = une la tarjeta del pedido (no se ve)
    Lo usan «Mi semana», Objetivos (tareas.js) y el tablero de los mueblistas (taller.html). */
 function semMapaHtml(txt, esc) {
@@ -172,7 +173,7 @@ function semNotaHtml(nota, esc) {
   semCss();
   const fin = [], L = [];
   const quitar = (re, f) => { nota = nota.replace(re, (_, x) => { fin.push(f(x)); return ' '; }); };
-  nota = nota.replace(/\[pedido:[^\]]+\]/gi, ' ').replace(/\s*(\[(?:mapa|dir|llamar|aviso):[^\]]+\])\s*/gi, '\n$1\n');
+  nota = nota.replace(/\[pedido:[^\]]+\]/gi, ' ').replace(/\s*(\[(?:mapa|dir|llamar|aviso|pedir):[^\]]+\])\s*/gi, '\n$1\n');
   quitar(/\[plano:(\d+)\]/gi, id => `<button type="button" class="bt l" data-abrir-plano="${id}">📄 Ver e imprimir plano</button>`);
   quitar(/\[3d:(\d+)\]/gi, id => `<button type="button" class="bt" data-abrir-3d="${id}">🧊 Ver 3D</button>`);
   let lista = null; const cerrar = () => { if (lista) { L.push(`</${lista}>`); lista = null; } }, abrir = t => { if (lista !== t) { cerrar(); L.push(`<${t}>`); lista = t; } };
@@ -181,6 +182,7 @@ function semNotaHtml(nota, esc) {
     if ((m = x.match(/^\[mapa:([^\]]+)\]$/i))) { cerrar(); L.push(semMapaHtml(m[1], esc)); }
     else if ((m = x.match(/^\[dir:([^\]]+)\]$/i))) { cerrar(); L.push(`<div class="dir"><b>📍 ${esc(m[1])}</b></div>`); }
     else if ((m = x.match(/^\[llamar:([^|\]]+)\|([^\]]*)\]$/i))) { cerrar(); if (m[2].trim()) L.push(`<p><a class="bt" href="tel:${esc(m[2].replace(/[^+\d]/g, ''))}">📞 ${esc(m[1].trim())}</a></p>`); }
+    else if ((m = x.match(/^\[pedir:(\d+)\|([^\]]+)\]$/i))) { cerrar(); if (window.SEM_PEDIR) L.push(`<p><button type="button" class="bt l" data-pedir="${m[1]}" data-pedir-t="${esc(m[2])}">Pedir algo que falta</button></p>`); }
     else if (/^\[aviso:fragil\]$/i.test(x)) { cerrar(); L.push('<p><button type="button" class="bt l" data-aviso-fragil="1">🖨️ Imprimir avisos FRÁGIL</button></p>'); }
     else if ((m = x.match(/^[-•]\s+(.*)$/))) { abrir('ul'); L.push(`<li>${esc(m[1])}</li>`); }
     else if ((m = x.match(/^\d+[.)]\s+(.*)$/))) { abrir('ol'); L.push(`<li>${esc(m[1])}</li>`); }
