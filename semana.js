@@ -81,7 +81,7 @@ const SEM_CSS = `<style id="sem-css">
 function semFiltroOk(i, f) {
   if (f === 'todos') return true;
   if (i.quien === f) return true;
-  return i.de === 'chicos' && (f === 'Modelistas' || ((f === 'Alex' || f === 'Amador') && i.quien === 'Modelistas'));
+  return i.de === 'chicos' && (f === 'Mueblistas' || ((f === 'Alex' || f === 'Amador') && i.quien === 'Mueblistas'));
 }
 /* Feriados de Chile que importan al taller (los mismos de 00_Config/scripts/calendario_taller.py; se agregan cuando Harold los confirma) */
 const SEM_FERIADOS = { '2026-12-08': 'Inmaculada', '2026-12-25': 'Navidad', '2027-01-01': 'Año Nuevo', '2027-03-26': 'Viernes Santo', '2027-03-27': 'Sábado Santo' };
@@ -105,7 +105,7 @@ function semFusionar(items) {
     .map((x, k) => [x, k]).sort((a, b) => ((a[0].hecha ? 1 : 0) - (b[0].hecha ? 1 : 0)) || ((a[0].hora ? 0 : 1) - (b[0].hora ? 0 : 1)) || ((a[0].hora || '') < (b[0].hora || '') ? -1 : (a[0].hora || '') > (b[0].hora || '') ? 1 : 0) || a[1] - b[1]).map(x => x[0]);
 }
 function semLinea(i) {
-  if (i.etq === 'Objetivo' || i.etq === 'Despacho región' || !i.cliente) return i.texto;
+  if (i.etq === 'Objetivo' || i.etq === 'Retiro' || i.etq === 'Despacho región' || !i.cliente) return i.texto;
   return semCorto(i.cliente) + (i.producto ? ' · ' + i.producto : '');
 }
 function semEtqClase(e) { return e === 'Instalación' ? 'i' : e === 'Taller' ? 't' : e === 'Objetivo' ? '' : 'd'; }
@@ -148,7 +148,7 @@ function semDiaHtml(d, data, o) {
   return `<details class="sm-dia ${hoy ? 'hoy' : pasado ? 'pasado' : ''}" data-d="${d.fecha}" ${abierta ? 'open' : ''}>
     <summary>${esc(dia)} ${semDate(d.fecha).getDate()}${hoy ? ' <span class="h">HOY</span>' : ''}${SEM_FERIADOS[d.fecha] ? ` <span class="fe">Feriado · ${esc(SEM_FERIADOS[d.fecha])}</span>` : ''}<span class="n">${items.length || '–'}</span></summary>
     ${items.length ? (() => { let n = 0; return items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })() : otros.length ? '' : '<div class="sm-libre">Nada agendado</div>'}
-    ${otros.length ? `<details class="sm-eqp" data-g="${d.fecha}" ${SEMS.abiertas.has('g' + d.fecha) ? 'open' : ''}><summary>Modelistas · ${otros.length}</summary>${(() => { let n = 0; return otros.map((i, k) => semItemHtml(i, d.fecha + '|m' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })()}</details>` : ''}
+    ${otros.length ? `<details class="sm-eqp" data-g="${d.fecha}" ${SEMS.abiertas.has('g' + d.fecha) ? 'open' : ''}><summary>Mueblistas · ${otros.length}</summary>${(() => { let n = 0; return otros.map((i, k) => semItemHtml(i, d.fecha + '|m' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })()}</details>` : ''}
   </details>`;
 }
 async function semanaMontar(el, o) {
@@ -159,7 +159,7 @@ async function semanaMontar(el, o) {
   const res = await o.sb.rpc('semana_plan', { p_desde: SEMS.desde });
   if (res.error) { el.innerHTML = `<div class="sm"><div class="sm-err">${esc(res.error.message || 'No se pudo cargar la semana')}</div></div>`; return; }
   const data = res.data, esAct = data.desde <= data.hoy && data.hoy <= data.hasta;
-  const personas = o.soloEquipo ? ['todos', 'Alex', 'Amador'] : ['todos', 'Alexis', 'Modelistas', 'Alex', 'Amador', 'Harold'];
+  const personas = o.soloEquipo ? ['todos', 'Alex', 'Amador'] : ['todos', 'Alexis', 'Mueblistas', 'Alex', 'Amador', 'Harold'];
   const total = (data.dias || []).reduce((a, d) => a + d.items.filter(i => !o.soloEquipo || i.de === 'chicos').length, 0);
   el.innerHTML = `<div class="sm">
     <div class="sm-nav"><button type="button" data-sem="-7" aria-label="Semana anterior">‹</button>
