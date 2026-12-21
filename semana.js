@@ -149,7 +149,7 @@ function semLinea(i) {
 }
 function semEtqClase(e) { return e === 'Instalación' ? 'i' : e === 'Taller' ? 't' : e === 'Objetivo' ? '' : 'd'; }
 function semRotulo(i, rol) {
-  if (rol === 'maestro') return '';
+  if (rol === 'maestro') return i.quien === 'Mueblistas' ? 'Ambos' : '';   // Harold, 21-dic-2026: lo que es de los dos dice «Ambos» y lo coordinan ellos
   if (rol === 'operacion') return i.de === 'alexis' ? '' : i.de === 'chicos' ? i.quien : i.de === 'harold' ? 'Harold' : '';
   return i.de === 'otros' ? '' : i.quien;
 }
