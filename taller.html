@@ -185,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612210004"></script>
+<script src="semana.js?v=202612210033"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -347,11 +347,11 @@ function vInicio() {
   if (yo.rol === 'maestro') h += `<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
   else h += `<button class="pedir" type="button" data-ir="aviso">Escribir un mensaje al equipo</button>`;
   h += `<div class="tiles">
-    <button type="button" class="tile" data-ir="semana" style="grid-column:1/-1;min-height:96px"><span class="t">📅 Mi semana</span><span class="s">Objetivos y trabajos, día por día</span></button>
-    <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
-    <button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Objetivos</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>
-    <button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${yo.rol === 'maestro' ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>
-    <button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Vamos por más' : 'Este mes recién parte'}</span></button>
+    <button type="button" class="tile" data-ir="semana" style="grid-column:1/-1;min-height:96px"><span class="t">📅 Mi semana</span><span class="s">${tp.length ? tp.length + ' por hacer' : 'Todo al día'} · día por día</span></button>
+    <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"${yo.rol === 'maestro' ? ' style="grid-column:1/-1;min-height:96px"' : ''}><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
+    ${yo.rol === 'maestro' ? '' : `<button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Objetivos</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>`}
+    ${yo.rol === 'maestro' ? '' : `<button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${yo.rol === 'maestro' ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>`}
+    ${yo.rol === 'maestro' ? '' : `<button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Vamos por más' : 'Este mes recién parte'}</span></button>`}
     ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
   </div>`;
   enCola().slice(0, 4).forEach(descargaAuto);   // planos y 3D de lo que viene se bajan solos al celular (Harold, 20-dic-2026), sin avisos
