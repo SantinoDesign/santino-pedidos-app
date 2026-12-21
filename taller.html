@@ -185,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612210228"></script>
+<script src="semana.js?v=202612210311"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -401,7 +401,7 @@ function vTareas() {
   const L = T.tareas || [];
   if (!L.length) return '<div class="msg">No tienes objetivos. Harold o Alexis te los dejan aquí.</div>';
   return L.map((t) => `<article class="card"><div class="sup"><span>${esc(t.para)}</span><span>${t.hecha_en ? '<span class="estado ok">Hecha</span>' : t.fecha <= T.hoy ? '<b>Para hoy</b>' : 'Para el ' + esc(fechaLarga(t.fecha))}</span></div>
-      <h2>${esc(t.titulo)}</h2>${t.detalle ? `<div class="dat" style="white-space:pre-wrap">${esc(t.detalle)}</div>` : ''}
+      <h2>${esc(t.titulo)}</h2>${semNotaHtml(t.detalle, esc)}
       ${t.hecha_en ? `<div class="empezado">✓ ${t.hecha_por ? esc(t.hecha_por) + ' · ' : ''}${esc(diaHora(t.hecha_en))}</div>` : yo.rol === 'maestro' ? `<div class="acc"><button type="button" class="ya" data-acc="tarea" data-id="${t.id}">Listo, la hice</button></div>` : ''}</article>`).join('');
 }
 function vPedidos() {

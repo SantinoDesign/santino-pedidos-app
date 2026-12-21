@@ -156,15 +156,7 @@ function tarReagendar(t) {
    una marca [plano:<pedido_id>] en el detalle se muestra como botón que abre el visor de planos del pedido (el mismo de la ODT, que imprime
    las hojas horizontales sin cambiar nada en la impresora). */
 /* 3D en la tarea (Harold 13-dic-2026): [3d:<pedido_id>] en el detalle muestra el botón que abre el visor 3D del pedido (app/visor3d.html). */
-function tarDetalleHtml(det) {
-  if (!det) return '';
-  const ids = [...det.matchAll(/\[plano:(\d+)\]/g)].map(m => m[1]);
-  const ids3d = [...det.matchAll(/\[3d:(\d+)\]/gi)].map(m => m[1]);
-  const txt = det.replace(/\s*\[(plano|3d):\d+\]\s*/gi, ' ').trim();
-  return (txt ? `<p class="tar-detalle">${esc(txt)}</p>` : '') +
-    ids.map(id => `<p><button type="button" class="btn primario" data-abrir-plano="${id}">📄 Ver e imprimir plano</button></p>`).join('') +
-    ids3d.map(id => `<p><button type="button" class="btn primario" data-abrir-3d="${id}">🧊 Ver 3D</button></p>`).join('');
-}
+const tarDetalleHtml = det => det ? semNotaHtml(det, esc) : '';   // un solo dibujo del detalle para Objetivos y Mi semana (semana.js, 21-dic-2026)
 function tarHtml(t, D) {
   const h = hoyISO(), hecha = !!t.hecha_en, atrasada = !hecha && t.fecha < h;
   const quien = t.area_taller ? 'equipo ' + esc(TAR_NOMBRE_AREA(t.area_taller)) : t.responsable_nombre ? esc(t.responsable_nombre) : 'cualquiera';

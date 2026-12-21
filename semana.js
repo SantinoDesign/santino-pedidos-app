@@ -3,7 +3,7 @@
    los despachos, entregas, instalaciones, retiros y visitas que salen del pedido y de los movimientos, y el trabajo del taller con fecha.
    Cada línea lleva su etiqueta (Despacho Santiago, Despacho región, Instalación, Retiro, Visita, Taller, Objetivo) y se despliega al tocarla.
    Alexis ve el plan completo (lo suyo con rótulo «Tuyo» y trazo azul; lo de los chicos con trazo gris rayado), Alex y Amador solo lo suyo y lo del
-   equipo Proyectos, Harold todo con filtro por persona. Nunca muestra montos, saldos, teléfonos, correos ni dirección (la función semana_plan no los entrega).
+   equipo Proyectos, Harold todo con filtro por persona. Nunca muestra montos, saldos ni contactos de clientes; sí la dirección de cada despacho o instalación (Harold, 21-dic-2026).
    Se usa desde la app (index.html, #/otros/semana) y desde la vista Taller (taller.html). Sin dependencias: recibe sb y esc en las opciones.
    Colores del Manual de Marca: azul #0081A6, gris #474747 y blanco. */
 'use strict';
@@ -74,6 +74,20 @@ const SEM_CSS = `<style id="sem-css">
 .sm-det p{margin:6px 0 0;white-space:pre-wrap}
 .sm-det button[data-abrir-plano]{min-height:48px;padding:0 16px;border:2px solid #0081A6;background:#0081A6;color:#fff;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
 .sm-det a{display:inline-block;margin-top:8px;color:#0081A6;font-weight:700}
+.sm-nom{font-weight:400;color:#474747;font-size:.92em;overflow-wrap:anywhere}
+.sn{font-size:1em;line-height:1.4}
+.sm-det .sn p,.sn p{margin:7px 0 0;white-space:normal}
+.sn .t{font-weight:800;margin-top:11px}
+.sn ul{margin:3px 0 0;padding:0 0 0 1.15em}
+.sn li{margin:3px 0 0;overflow-wrap:anywhere}
+.sn ol{margin:6px 0 0;padding:0 0 0 1.35em}
+.sn .dir{margin-top:9px;border:1.5px solid #0081A6;border-radius:12px;padding:9px 11px}
+.sn .dir b{display:block;overflow-wrap:anywhere}
+.sn .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sn a.bt,.sn button.bt{display:inline-flex;align-items:center;justify-content:center;min-height:46px;margin:0;padding:0 14px;border:2px solid #0081A6;background:#fff;color:#0081A6;border-radius:10px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.sn .dir a.bt{flex:1 1 118px}
+.sn a.bt.l,.sn button.bt.l{background:#0081A6;color:#fff}
+@media print{#visor-plano .vp-msg{display:none!important}}
 .sm-msg{padding:18px;text-align:center;color:#474747}
 .sm-err{padding:14px;color:#b3261e;font-weight:700}
 </style>`;
@@ -88,10 +102,35 @@ const SEM_FERIADOS = { '2026-12-08': 'Inmaculada', '2026-12-25': 'Navidad', '202
 /* Un objetivo que dice «instalar» al mismo cliente que una instalación del mismo día no se repite: va en UNA sola tarjeta
    (Harold, 20-dic-2026: «instalación, Algarrobo, David Campos, mueble de muro y puerta, salida, todo en una pura tarjeta»). */
 const semNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-function semFusionar(items) {
-  const quitar = new Set(), res = items.map(i => ({ ...i }));
-  items.forEach((o, k) => {
+/* Un objetivo con la marca [pedido:W3179] en su detalle es la tarjeta de ese pedido ese día: la que sale sola del pedido (despacho, retiro, instalación) no se
+   repite. Lo que va por agencia sin objetivo se junta en UNA tarjeta «Despachos Pullman Cargo» con los nombres de los clientes, sin ciudad (Harold, 21-dic-2026). */
+const SEM_PULLMAN = 'Despachos Pullman Cargo';
+function semEnlazar(items) {
+  const fuera = new Set(), res = items.map(i => ({ ...i }));
+  res.forEach(o => {
     if (o.etq !== 'Objetivo') return;
+    const nros = [...String(o.nota || '').matchAll(/\[pedido:([^\]]+)\]/gi)].map(m => m[1].trim().toUpperCase());
+    if (!nros.length) return;
+    const suyos = nros.map(n => res.findIndex((x, k) => !fuera.has(k) && x.etq !== 'Objetivo' && x.etq !== 'Taller' && String(x.pedido || '').toUpperCase() === n)).filter(k => k >= 0);
+    suyos.forEach(k => fuera.add(k));
+    if (suyos.length === 1 && res[suyos[0]].etq === 'Instalación') o.etq2 = 'Instalación';
+    if (suyos.length > 1) o.nombres = suyos.map(k => semCorto(res[k].cliente));
+    if (suyos.length === 1 && res[suyos[0]].etq === 'Despacho región') o.nombres = [semCorto(res[suyos[0]].cliente)];
+    o.fusion = true;
+  });
+  const ag = res.map((x, k) => k).filter(k => !fuera.has(k) && res[k].etq === 'Despacho región');
+  if (ag.length) {
+    const g = res[ag[0]];
+    res[ag[0]] = { ...g, texto: SEM_PULLMAN, pullman: true, nombres: ag.map(k => semCorto(res[k].cliente)), hecha: ag.every(k => res[k].hecha), sub: null, comuna: null, cliente: null, producto: null, pedido: null, estado: null, acordada: null, dir: null,
+      nota: ag.map(k => '- ' + res[k].cliente + (res[k].producto ? ' · ' + res[k].producto : '') + ' · ' + res[k].pedido).join('\n') };
+    ag.slice(1).forEach(k => fuera.add(k));
+  }
+  return res.filter((_, k) => !fuera.has(k));
+}
+function semFusionar(items0) {
+  const items = semEnlazar(items0), quitar = new Set(), res = items.map(i => ({ ...i }));
+  items.forEach((o, k) => {
+    if (o.etq !== 'Objetivo' || o.fusion) return;
     const t = semNorm(o.texto);
     // (1) el mismo texto ya está en la nota de un despacho, retiro o instalación del día; (2) «instalar» al mismo cliente de una Instalación del día
     let j = res.findIndex((x, m) => x.etq !== 'Objetivo' && x.nota && !x.fusion && !quitar.has(m) && t.length > 20 && semNorm(x.nota).includes(t));
@@ -105,7 +144,7 @@ function semFusionar(items) {
     .map((x, k) => [x, k]).sort((a, b) => ((a[0].hecha ? 1 : 0) - (b[0].hecha ? 1 : 0)) || ((a[0].hora ? 0 : 1) - (b[0].hora ? 0 : 1)) || ((a[0].hora || '') < (b[0].hora || '') ? -1 : (a[0].hora || '') > (b[0].hora || '') ? 1 : 0) || a[1] - b[1]).map(x => x[0]);
 }
 function semLinea(i) {
-  if (i.etq === 'Objetivo' || i.etq === 'Retiro' || i.etq === 'Despacho región' || !i.cliente) return i.texto;
+  if (i.etq === 'Objetivo' || i.etq === 'Retiro' || !i.cliente) return i.texto;
   return semCorto(i.cliente) + (i.producto ? ' · ' + i.producto : '');
 }
 function semEtqClase(e) { return e === 'Instalación' ? 'i' : e === 'Taller' ? 't' : e === 'Objetivo' ? '' : 'd'; }
@@ -116,12 +155,54 @@ function semRotulo(i, rol) {
 }
 /* Marcas del detalle (Harold 04 y 13-dic): [plano:<pedido_id>] y [3d:<pedido_id>] no se muestran como texto, sino como botón.
    Plano: el visor de siempre (data-abrir-plano; en la app lo atiende app.js y en el tablero de los maestros taller.html). */
+/* El detalle se dibuja ORDENADO (Harold, 21-dic-2026: «estas notas tienen que ir ordenadas, no como un choclo»). Se escribe así, una cosa por línea:
+     «Llevar:» (línea que termina en dos puntos) = subtítulo · «- cosa» = viñeta · «1. paso» = paso numerado
+     [mapa:Dirección escrita] o [mapa:Dirección escrita|lo que se busca en el mapa] = dirección con botones de Google Maps y Waze
+     [dir:Dirección] = dirección escrita sin botones, cuando el mapa no la reconoce bien
+     [llamar:Nombre|+569…] = botón de llamada · [aviso:fragil] = imprime los avisos FRÁGIL · [plano:id] y [3d:id] = visores · [pedido:N°] = une la tarjeta del pedido (no se ve)
+   Lo usan «Mi semana», Objetivos (tareas.js) y el tablero de los mueblistas (taller.html). */
+function semMapaHtml(txt, esc) {
+  const [ver, busca] = txt.split('|').map(x => x.trim());
+  // En el mapa se busca solo calle, número y comuna: el depto, la casa o el piso confunden al buscador
+  const q = encodeURIComponent((busca || ver.split(',').filter(p => !/^\s*(depto|dpto|departamento|casa|piso|galp[oó]n|torre|oficina)\b/i.test(p)).join(',')).trim() + ', Chile');
+  return `<div class="dir"><b>📍 ${esc(ver)}</b><div class="bts"><a class="bt l" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q}">Google Maps</a><a class="bt" target="_blank" rel="noopener" href="https://waze.com/ul?q=${q}&navigate=yes">Waze</a></div></div>`;
+}
 function semNotaHtml(nota, esc) {
   if (!nota) return '';
-  const planos = [...nota.matchAll(/\[plano:(\d+)\]/gi)].map(m => m[1]);
-  const txt = nota.replace(/\s*\[(plano|3d):\d+\]\s*/gi, ' ').trim();
-  return (txt ? `<p>${esc(txt)}</p>` : '') + planos.map(id => `<p><button type="button" class="btn primario" data-abrir-plano="${id}">📄 Ver e imprimir plano</button></p>`).join('');
+  semCss();
+  const fin = [], L = [];
+  const quitar = (re, f) => { nota = nota.replace(re, (_, x) => { fin.push(f(x)); return ' '; }); };
+  nota = nota.replace(/\[pedido:[^\]]+\]/gi, ' ').replace(/\s*(\[(?:mapa|dir|llamar|aviso):[^\]]+\])\s*/gi, '\n$1\n');
+  quitar(/\[plano:(\d+)\]/gi, id => `<button type="button" class="bt l" data-abrir-plano="${id}">📄 Ver e imprimir plano</button>`);
+  quitar(/\[3d:(\d+)\]/gi, id => `<button type="button" class="bt" data-abrir-3d="${id}">🧊 Ver 3D</button>`);
+  let lista = null; const cerrar = () => { if (lista) { L.push(`</${lista}>`); lista = null; } }, abrir = t => { if (lista !== t) { cerrar(); L.push(`<${t}>`); lista = t; } };
+  nota.split('\n').map(x => x.trim()).filter(Boolean).forEach(x => {
+    let m;
+    if ((m = x.match(/^\[mapa:([^\]]+)\]$/i))) { cerrar(); L.push(semMapaHtml(m[1], esc)); }
+    else if ((m = x.match(/^\[dir:([^\]]+)\]$/i))) { cerrar(); L.push(`<div class="dir"><b>📍 ${esc(m[1])}</b></div>`); }
+    else if ((m = x.match(/^\[llamar:([^|\]]+)\|([^\]]*)\]$/i))) { cerrar(); if (m[2].trim()) L.push(`<p><a class="bt" href="tel:${esc(m[2].replace(/[^+\d]/g, ''))}">📞 ${esc(m[1].trim())}</a></p>`); }
+    else if (/^\[aviso:fragil\]$/i.test(x)) { cerrar(); L.push('<p><button type="button" class="bt l" data-aviso-fragil="1">🖨️ Imprimir avisos FRÁGIL</button></p>'); }
+    else if ((m = x.match(/^[-•]\s+(.*)$/))) { abrir('ul'); L.push(`<li>${esc(m[1])}</li>`); }
+    else if ((m = x.match(/^\d+[.)]\s+(.*)$/))) { abrir('ol'); L.push(`<li>${esc(m[1])}</li>`); }
+    else { cerrar(); L.push(`<p${/:$/.test(x) ? ' class="t"' : ''}>${esc(x)}</p>`); }
+  });
+  cerrar();
+  return `<div class="sn">${L.join('')}${fin.length ? `<div class="bts">${fin.join('')}</div>` : ''}</div>`;
 }
+function semCss() { if (!document.getElementById('sem-css')) document.head.insertAdjacentHTML('beforeend', SEM_CSS); }
+/* Avisos FRÁGIL (R-538, archivo de 00_Config/plantillas/aviso_fragil): un toque arma lo que lleva UNA caja, 3 por cada cara grande (6 hojas) y 1 por cada borde
+   (1 hoja con 4 para recortar), y lo imprime. Harold, 21-dic-2026: «el aviso frágil ahí deberías tenerlo tú mismo para imprimir». Usa los estilos del visor de planos. */
+function semAvisoFragil() {
+  semCss();
+  const v = document.createElement('div'); v.id = 'visor-plano';
+  const hoja = (f, n) => Array.from({ length: n }, (_, k) => `${k ? '' : `<img class="vp-pant" src="${f}.png" alt="Aviso frágil">`}<img class="vp-imp" src="${f}_imp.png" alt="">`).join('');
+  v.innerHTML = `<div class="vp-barra"><b>Avisos FRÁGIL · 1 caja: 7 hojas</b><span class="vp-esp"></span><button type="button" class="btn primario" id="af-imp">Imprimir</button><button type="button" class="btn" id="af-x">Cerrar</button></div>
+    <div class="vp-paginas"><div class="vp-msg" style="padding:10px">6 hojas grandes: 3 en cada cara grande. 1 hoja con 4 chicos: recortar y pegar 1 en cada borde.</div>${hoja('aviso_fragil_cara', 6)}${hoja('aviso_fragil_borde', 1)}</div>`;
+  document.body.appendChild(v);
+  v.querySelector('#af-x').onclick = () => v.remove();
+  v.querySelector('#af-imp').onclick = async () => { await Promise.all([...v.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => {}) : 0)); window.print(); };
+}
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-aviso-fragil]'); if (!b) return; ev.preventDefault(); semAvisoFragil(); });
 function semItemHtml(i, clave, o, num) {
   const esc = o.esc, rot = semRotulo(i, o.rol), cls = o.rol === 'maestro' ? '' : i.de === 'alexis' ? 'a' : i.de === 'chicos' ? 'c' : i.de === 'harold' ? 'h' : 'o';   // al maestro todo le es del equipo: sin trazos
   const sub = [i.hora, i.sub].filter(Boolean).join(' · ');
@@ -129,12 +210,13 @@ function semItemHtml(i, clave, o, num) {
   const linea = semLinea(i);   // lo que la línea ya dice no se repite al abrirla
   if (i.cliente && !linea.includes(semCorto(i.cliente))) det.push(['Cliente', i.cliente]);
   if (i.producto && !linea.includes(i.producto)) det.push(['Producto', i.producto]);
-  if (i.comuna && !sub.includes(i.comuna)) det.push(['Comuna', i.comuna]);
+  const dir = i.dir && !/\[(mapa|dir):/i.test(i.nota || '') ? i.dir.split(',').map(x => x.trim()).filter((x, k, a) => x && a.indexOf(x) === k).join(', ') : '';
+  if (i.comuna && !dir && !sub.includes(i.comuna)) det.push(['Comuna', i.comuna]);
   if (i.pedido) det.push(['Pedido', i.pedido + (i.estado ? ' · ' + i.estado.toLowerCase() : '')]);
   if (i.acordada) det.push(['Acordado con el cliente', semDiaMes(i.acordada)]);
   return `<details class="sm-it ${cls} ${i.hecha ? 'hecha' : ''}" data-k="${esc(clave)}" ${SEMS.abiertas.has(clave) ? 'open' : ''}>
-    <summary><div class="sm-r1"><span class="sm-etq ${semEtqClase(i.etq)}${num ? ' n' : ''}" ${num ? `aria-label="Objetivo ${num}"` : ''}>${num ? num : esc(i.etq)}</span>${sub ? `<span class="sm-sub">${esc(sub)}</span>` : ''}${rot ? `<span class="sm-rot ${rot === 'Tuyo' ? 'tuyo' : ''}">${esc(rot)}</span>` : ''}</div><div class="sm-tx">${esc(semLinea(i))}</div></summary>
-    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${semNotaHtml(i.nota, esc)}${i.etq === 'Objetivo' && i.id && i.puede && !i.hecha ? `<p><button type="button" class="btn primario" data-sem-hecho="${i.id}">✓ Hecho</button></p>` : ''}</div>
+    <summary><div class="sm-r1"><span class="sm-etq ${semEtqClase(i.etq)}${num ? ' n' : ''}" ${num ? `aria-label="Objetivo ${num}"` : ''}>${num ? num : esc(i.pullman ? 'Pullman Cargo' : i.etq)}</span>${i.etq2 ? `<span class="sm-etq ${semEtqClase(i.etq2)}">${esc(i.etq2)}</span>` : ''}${sub ? `<span class="sm-sub">${esc(sub)}</span>` : ''}${rot ? `<span class="sm-rot ${rot === 'Tuyo' ? 'tuyo' : ''}">${esc(rot)}</span>` : ''}</div><div class="sm-tx">${esc(semLinea(i))}</div>${i.nombres && i.nombres.length ? `<div class="sm-nom">${esc(i.nombres.join(' · '))}</div>` : ''}</summary>
+    <div class="sm-det">${det.length ? `<dl>${det.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${dir ? `<div class="sn">${semMapaHtml(dir, esc)}</div>` : ''}${semNotaHtml(i.nota, esc)}${i.etq === 'Objetivo' && i.id && i.puede && !i.hecha ? `<p><button type="button" class="btn primario" data-sem-hecho="${i.id}">✓ Hecho</button></p>` : ''}</div>
   </details>`;
 }
 function semDiaHtml(d, data, o) {
@@ -153,7 +235,7 @@ function semDiaHtml(d, data, o) {
 }
 async function semanaMontar(el, o) {
   if (!el) return;
-  if (!document.getElementById('sem-css')) document.head.insertAdjacentHTML('beforeend', SEM_CSS);
+  semCss();
   if (o.grande) el.style.setProperty('--sm-fs', '18px');
   const esc = o.esc;
   const res = await o.sb.rpc('semana_plan', { p_desde: SEMS.desde });
