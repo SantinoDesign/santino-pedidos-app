@@ -81,19 +81,21 @@ function semFiltroOk(i, f) {
 }
 /* Feriados de Chile que importan al taller (los mismos de 00_Config/scripts/calendario_taller.py; se agregan cuando Harold los confirma) */
 const SEM_FERIADOS = { '2026-12-08': 'Inmaculada', '2026-12-25': 'Navidad', '2027-01-01': 'Año Nuevo', '2027-03-26': 'Viernes Santo', '2027-03-27': 'Sábado Santo' };
-/* Un objetivo que dice lo mismo que un despacho, instalación o retiro del mismo día (mismo cliente) no se repite: va en UNA sola tarjeta
+/* Un objetivo que dice «instalar» al mismo cliente que una instalación del mismo día no se repite: va en UNA sola tarjeta
    (Harold, 20-dic-2026: «instalación, Algarrobo, David Campos, mueble de muro y puerta, salida, todo en una pura tarjeta»). */
 const semNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function semFusionar(items) {
   const quitar = new Set(), res = items.map(i => ({ ...i }));
   items.forEach((o, k) => {
-    if (o.etq !== 'Objetivo' || !/instal|entreg|despach|retir/.test(semNorm(o.texto))) return;
+    if (o.etq !== 'Objetivo') return;
     const t = semNorm(o.texto);
-    const j = res.findIndex((x, m) => x.etq !== 'Objetivo' && /^(Instalación|Despacho|Retiro)/.test(x.etq) && x.cliente && !x.fusion && !quitar.has(m)
+    // (1) el mismo texto ya está en la nota de un despacho, retiro o instalación del día; (2) «instalar» al mismo cliente de una Instalación del día
+    let j = res.findIndex((x, m) => x.etq !== 'Objetivo' && x.nota && !x.fusion && !quitar.has(m) && t.length > 20 && semNorm(x.nota).includes(t));
+    if (j < 0 && /instalar/.test(t)) j = res.findIndex((x, m) => x.etq === 'Instalación' && x.cliente && !x.fusion && !quitar.has(m)
       && semNorm(x.cliente).split(' ')[0].length >= 4 && t.includes(semNorm(x.cliente).split(' ')[0]));
     if (j < 0) return;
     quitar.add(k); res[j].fusion = true; res[j].hora = res[j].hora || o.hora;
-    res[j].nota = [o.texto, o.nota, res[j].nota].filter(Boolean).join('\n') || null;
+    res[j].nota = [semNorm(res[j].nota || '').includes(t) ? null : o.texto, o.nota, res[j].nota].filter(Boolean).join('\n') || null;
   });
   return res.filter((_, k) => !quitar.has(k))
     .map((x, k) => [x, k]).sort((a, b) => ((a[0].hecha ? 1 : 0) - (b[0].hecha ? 1 : 0)) || ((a[0].hora ? 0 : 1) - (b[0].hora ? 0 : 1)) || ((a[0].hora || '') < (b[0].hora || '') ? -1 : (a[0].hora || '') > (b[0].hora || '') ? 1 : 0) || a[1] - b[1]).map(x => x[0]);
@@ -139,7 +141,7 @@ function semDiaHtml(d, data, o) {
   const abierta = pasado ? SEMS.abiertas.has('d' + d.fecha) : !SEMS.cerradas.has(d.fecha);   // lo pasado va plegado
   return `<details class="sm-dia ${hoy ? 'hoy' : pasado ? 'pasado' : ''}" data-d="${d.fecha}" ${abierta ? 'open' : ''}>
     <summary>${esc(dia)} ${semDate(d.fecha).getDate()}${hoy ? ' <span class="h">HOY</span>' : ''}${SEM_FERIADOS[d.fecha] ? ` <span class="fe">Feriado · ${esc(SEM_FERIADOS[d.fecha])}</span>` : ''}<span class="n">${items.length || '–'}</span></summary>
-    ${items.length ? (() => { let n = 0; return items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })() : `<div class="sm-libre">${SEM_FERIADOS[d.fecha] ? 'Feriado' : 'Nada agendado'}</div>`}
+    ${items.length ? (() => { let n = 0; return items.map((i, k) => semItemHtml(i, d.fecha + '|' + k + '|' + i.etq + '|' + (i.pedido || i.texto).slice(0, 20), o, i.etq === 'Objetivo' ? ++n : 0)).join(''); })() : '<div class="sm-libre">Nada agendado</div>'}
   </details>`;
 }
 async function semanaMontar(el, o) {
