@@ -1510,7 +1510,7 @@ async function formEntregar(p, despues) {
     ${saldo > 0 ? `<div style="padding:10px;border-radius:8px;background:var(--ambar);color:var(--ambar-txt);font-weight:700">Saldo pendiente ${pesos(saldo)}. ¿Se cobró en la entrega?</div>
     <div class="entrega-cobro"><label><input type="radio" name="cobro" value="si" checked> Sí, se cobró</label><label><input type="radio" name="cobro" value="no"> No, entregar con el saldo pendiente</label></div>
     ${p.grupo && p.grupo.n > 1 ? `<div class="gris" style="font-size:12px">Pedidos unidos (${esc(p.grupo.numeros.join(', '))}): saldo del grupo ${pesos(p.grupo.saldo)}. Lo que se cobre de más de ${pesos(saldo)} se aplica al siguiente pedido unido.</div>` : ''}
-    <div class="campos" id="e-cobro"><label class="campo">Monto cobrado <input name="monto" type="number" min="0" value="${saldo}"></label><label class="campo">Medio <select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Webpay</option><option>MercadoPago</option><option>Getnet</option></select></label><label class="campo">Cuenta a la que pagó <select name="cuenta"><option value="">(sin anotar)</option>${cuentasOpciones()}</select></label></div>` : '<div><span class="chip ok">PAGADO</span> <span class="gris" style="font-size:12px">sin saldo pendiente</span></div>'}
+    <div class="campos" id="e-cobro"><label class="campo">Cuánto se recibió <input name="monto" type="number" min="0" inputmode="numeric" placeholder="Escribe el monto"></label><label class="campo">Medio <select name="medio"><option>Transferencia</option><option>Efectivo</option><option>Webpay</option><option>MercadoPago</option><option>Getnet</option></select></label><label class="campo">Cuenta a la que pagó <select name="cuenta"><option value="">(sin anotar)</option>${cuentasOpciones()}</select></label></div>` : '<div><span class="chip ok">PAGADO</span> <span class="gris" style="font-size:12px">sin saldo pendiente</span></div>'}
     <div class="gris" style="font-size:13px">Marca solo si el cliente ya ${p.tipo_entrega === 'Retiro en taller' ? 'lo retiró en el taller' : 'lo recibió'}: el pedido sale de la Lista y de la Ruta.</div>
     <label class="campo">Foto de entrega (opcional) <input name="foto" type="file" accept="image/*" capture="environment"></label>
     <div class="acciones"><button type="button" class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario">${saldo > 0 ? 'Aceptar y marcar ENTREGADO' : p.tipo_entrega === 'Retiro en taller' ? 'Sí, ya lo retiró: ENTREGADO' : 'Sí, ya lo recibió: ENTREGADO'}</button></div></form>`);
@@ -1518,9 +1518,13 @@ async function formEntregar(p, despues) {
   $('#f').onsubmit = async ev => {
     ev.preventDefault(); if (!confirmarEntregaAnticipada(p)) return; const f = new FormData(ev.target); const foto = f.get('foto'); let url = null;
     const cobra = saldo > 0 && f.get('cobro') === 'si';
+    // Harold 27-dic: se anota lo que de verdad llegó, nunca el saldo puesto solo (con el saldo puesto, W3144 quedó con un monto que no fue)
+    const recibido = Number(f.get('monto'));
+    if (cobra && !(recibido > 0)) { aviso('Escribe cuánto se recibió', true); return; }
+    if (cobra && recibido !== saldo && !confirm(`Vas a anotar ${pesos(recibido)} y el saldo es ${pesos(saldo)}. ¿Es lo que se recibió?`)) return;
     try {
       if (foto && foto.size) { const path = `entregas/${p.id}_${Date.now()}.jpg`; const { error } = await sb.storage.from('documentos').upload(path, foto, { contentType: foto.type || 'image/jpeg' }); if (error) throw error; url = path; }
-      const cobrado = cobra ? Number(f.get('monto') || saldo) : 0;
+      const cobrado = cobra ? recibido : 0;
       const r = await rpc('entregar_pedido', { p_pedido_id: p.id, p_cobro: cobrado, p_medio: cobra ? f.get('medio') : 'Transferencia', p_cuenta: cobra ? (f.get('cuenta') || null) : null, p_foto_url: url });
       aviso(`${p.numero} entregado ✓${cobra ? ' · cobrado ' + pesos(cobrado) : ''}${r.saldo > 0 ? ' · queda saldo ' + pesos(r.saldo) : ''}${r.reparto && r.reparto.length ? ' · ' + r.reparto.map(x => x.numero + ' ' + pesos(x.monto)).join(', ') : ''}`); cerrarModal(); despues();
     } catch (e) { aviso(errorDe(e), true); }
