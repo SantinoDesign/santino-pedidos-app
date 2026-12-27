@@ -10,8 +10,8 @@ const GAS = { mes: null, filtro: 'todos', persona: 'todas', datos: [], nombres: 
 const GAS_CAT = ['Bencina camioneta', 'Taller', 'Insumos taller', 'Herramientas', 'Colación', 'Proyecto a medida', 'Cocina a medida', 'Viaje', 'Suscripción', 'Otro'];
 const GAS_MEDIO = ['Por confirmar', 'CMR titular', 'CMR adicional', 'Transferencia', 'Efectivo', 'Otro'];
 const GAS_TIPO = ['Boleta', 'Factura', 'Voucher', 'Otro', 'Sin comprobante'];   // «Sin comprobante»: se cuenta, pero no va a la rendición del contador (0148)
-// Glosas rápidas (Harold, 27-dic: lista editable con «colaciones», etc.): tocar una la escribe y se puede corregir; las cortas que se repiten se suman solas
-const GAS_GLOSA = ['Colaciones', 'Bencina de la camioneta', 'Insumos del taller', 'Herramientas', 'Herrajes', 'Peaje o estacionamiento', 'Flete'];
+// Glosas rápidas: viven en la tabla gasto_glosa (0149) y las edita Harold con «Editar glosas»; tocar una escribe la glosa y su categoría. Estas quedan solo si la tabla no responde
+const GAS_GLOSA = ['Colaciones', 'Bencina de la camioneta', 'Insumos del taller', 'Herramientas'].map(texto => ({ texto, categoria: null }));
 const gasSinComp = g => g.tipo === 'Sin comprobante';
 const gasPorLeer = g => g.monto == null;   // foto sola: Claude lee después el monto y el IVA (scripts/leer_fotos_gastos.js)
 const GAS_PERT = [['Empresa', 'Taller o empresa'], ['Personal', 'Personal'], ['Por clasificar', 'No sé']];
@@ -31,6 +31,7 @@ const gasCss = () => {
   .gas-fila .c1{flex:1;min-width:0}.gas-fila .nm{font-weight:600;overflow-wrap:anywhere}.gas-fila .gl{font-size:13px;overflow-wrap:anywhere}.gas-fila .mt{font-weight:700;white-space:nowrap}.gas-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
   .gas-sec{margin:16px 0 6px;font-size:13px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.03em}.gas-aviso{background:var(--azul-suave);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:13px}
   #gf .campo{min-width:0}#gf input,#gf select,#gf textarea{min-width:0;max-width:100%;width:100%}#gf input[type=radio]{width:auto}
+  .gas-gl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:6px;margin:6px 0}.gas-gl input,.gas-gl select{width:100%;min-width:0;font-size:16px}.gas-gl .btn{padding:0}
   #gf-glosas{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:4px}#gf-glosas .btn{flex:none;min-height:38px;padding:0 12px;font-size:13px;white-space:nowrap}
   .gas-fotos{display:flex;gap:8px;flex-wrap:wrap}.gas-fotos .ft{position:relative;width:96px;height:120px;border:1px solid var(--linea);border-radius:8px;overflow:hidden;background:var(--fondo);display:flex;align-items:center;justify-content:center;font-size:12px;text-align:center}
   .gas-fotos img{width:100%;height:100%;object-fit:cover}.gas-fotos .x{position:absolute;top:2px;right:2px;min-height:26px;padding:0 7px}
@@ -74,7 +75,7 @@ async function vGastos() {
   const porVerificar = D.filter(g => g.verificar && !g.verificado_en).length;
   $('.contenido').innerHTML = `
     <div class="gas-top"><button class="btn" id="gas-ant" title="Mes anterior">‹</button><b style="font-size:17px;min-width:150px;text-align:center">${esc(gasMesTxt(GAS.mes))}</b><button class="btn" id="gas-sig" title="Mes siguiente">›</button>
-      <span class="espacio"></span>${esH ? `<button class="btn borde" id="gas-csv">Descargar para el contador</button><button class="btn borde" id="gas-rendir">Marcar el mes como rendido</button>` : ''}</div>
+      <span class="espacio"></span>${esH ? `<button class="btn borde" id="gas-csv">Descargar para el contador</button><button class="btn borde" id="gas-rendir">Marcar el mes como rendido</button><button class="btn borde" id="gas-glosas">Editar glosas</button>` : ''}</div>
     <button class="btn primario gas-grande" id="gas-nuevo">📷 Escanear boleta o factura</button>
     ${adicional}
     <div class="gas-res"><div><b>${gasMon(suma(() => true))}</b><span>${D.length} gasto${D.length === 1 ? '' : 's'} del mes</span></div>
@@ -94,6 +95,7 @@ async function vGastos() {
   $$('[data-gas-registrar]').forEach(b => b.onclick = () => gasForm(null, JSON.parse(b.dataset.gasRegistrar)));
   const bc = $('#gas-csv'); if (bc) bc.onclick = () => gasCsv();
   const br = $('#gas-rendir'); if (br) br.onclick = () => gasRendir();
+  const bgl = $('#gas-glosas'); if (bgl) bgl.onclick = () => gasGlosas();
 }
 function gasFila(g) {
   const nf = (g.fotos || []).length;
@@ -153,9 +155,15 @@ async function gasForm(g, previo) {
   };
   pintarFotos();
   (async () => {
-    let usadas = []; try { const { data } = await sb.from('gasto').select('glosa').eq('registrado_por', yo.id).order('id', { ascending: false }).limit(200); const n = {}; for (const { glosa } of data || []) if (glosa && glosa.length <= 32) n[glosa] = (n[glosa] || 0) + 1; usadas = Object.keys(n).filter(k => n[k] > 1).sort((a, b) => n[b] - n[a]); } catch (e) { /* quedan las fijas */ }
+    let lista = GAS_GLOSA, usadas = [];
+    try { const { data, error } = await sb.from('gasto_glosa').select('texto,categoria').order('orden').order('id'); if (!error) lista = data; } catch (e) { /* quedan las fijas */ }
+    try { const { data } = await sb.from('gasto').select('glosa').eq('registrado_por', yo.id).order('id', { ascending: false }).limit(200); const n = {}; for (const { glosa } of data || []) if (glosa && glosa.length <= 32) n[glosa] = (n[glosa] || 0) + 1; usadas = Object.keys(n).filter(k => n[k] > 1).sort((a, b) => n[b] - n[a]).slice(0, 5); } catch (e) { /* sin repetidas */ }
     const c = $('#gf-glosas', m); if (!c || bloqueado) return;
-    for (const t of [...new Set([...usadas.slice(0, 5), ...GAS_GLOSA])]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn chico'; b.textContent = t; b.onclick = e => { e.preventDefault(); $('#gf [name=glosa]', m).value = t; }; c.appendChild(b); }
+    const estan = new Set(lista.map(x => x.texto.toLowerCase())), sel = $('#gf [name=categoria]', m); let puesta = null;   // categoría que puso una glosa (la que elige la persona no se pisa)
+    for (const x of [...lista, ...usadas.filter(t => !estan.has(t.toLowerCase())).map(texto => ({ texto, categoria: null }))]) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn chico'; b.textContent = x.texto;
+      b.onclick = e => { e.preventDefault(); $('#gf [name=glosa]', m).value = x.texto; if (!sel.value || sel.value === puesta) { sel.value = x.categoria || ''; puesta = sel.value || null; } }; c.appendChild(b);
+    }
   })();
   const agregar = async files => { for (const f of files) { try { if (f.type === 'application/pdf') { nuevas.push({ blob: f, nombre: f.name, pdf: true }); } else { const r = await gasEscanear(f); if (r) nuevas.push(r); } } catch (e) { aviso('No se pudo leer la foto: ' + errorDe(e), true); } } pintarFotos(); };
   $('#gf-cam', m).onclick = () => $('#gf-in-cam', m).click(); $('#gf-gal', m).onclick = () => $('#gf-in-gal', m).click();
@@ -186,6 +194,30 @@ async function gasForm(g, previo) {
       else { const { error } = await sb.from('gasto').update(fila).eq('id', g.id); if (error) throw error; }
       nuevas.forEach(f => f.url && URL.revokeObjectURL(f.url)); cerrarModal(); aviso(nuevo && !monto ? 'Foto guardada: el monto se lee después' : nuevo ? 'Gasto guardado' : 'Gasto actualizado'); vGastos();
     } catch (e) { bg.disabled = false; bg.textContent = 'Guardar'; if (bs) bs.disabled = false; aviso('No se pudo guardar: ' + errorDe(e), true); }
+  };
+}
+
+/* ---------- lista de glosas (solo Harold la edita; la base lo impone) ---------- */
+async function gasGlosas() {
+  const { data, error } = await sb.from('gasto_glosa').select('*').order('orden').order('id'); if (error) return aviso(errorDe(error), true);
+  const fila = g => `<div class="gas-gl" data-id="${g.id || ''}"><input value="${esc(g.texto || '')}" maxlength="60" placeholder="Glosa nueva" aria-label="Glosa"><select aria-label="Categoría"><option value="">(sin categoría)</option>${GAS_CAT.map(c => `<option${g.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select><button class="btn" type="button" aria-label="Quitar glosa">✕</button></div>`;
+  const m = modal(`<h2>Glosas del escáner</h2><div class="gris" style="font-size:13px">Salen como botones al anotar un gasto. Al tocar una se escribe la glosa y su categoría. Los gastos ya guardados no cambian.</div>
+    <div id="gg-l">${data.map(fila).join('')}</div><button class="btn" type="button" id="gg-mas">+ Agregar glosa</button>
+    <div class="acciones"><span class="espacio"></span><button class="btn" type="button" id="gg-no">Cancelar</button><button class="btn primario" type="button" id="gg-si">Guardar</button></div>`);
+  const l = $('#gg-l', m); l.onclick = e => { if (e.target.closest('button')) e.target.closest('.gas-gl').remove(); };
+  $('#gg-mas', m).onclick = () => { l.insertAdjacentHTML('beforeend', fila({})); $('input', l.lastElementChild).focus(); };
+  $('#gg-no', m).onclick = () => cerrarModal();
+  $('#gg-si', m).onclick = async () => {
+    const filas = [...l.children].map((el, i) => ({ id: Number(el.dataset.id) || null, texto: $('input', el).value.trim(), categoria: $('select', el).value || null, orden: (i + 1) * 10 })).filter(x => x.texto || x.id);
+    if (filas.some(x => x.texto.length < 2)) return aviso('Hay una glosa vacía: escríbela o quítala con ✕', true);
+    if (new Set(filas.map(x => x.texto.toLowerCase())).size < filas.length) return aviso('Hay una glosa repetida', true);
+    const b = $('#gg-si', m); b.disabled = true;
+    try {
+      const listo = async p => { const { error: e } = await p; if (e) throw e; };
+      const fuera = data.filter(g => !filas.some(x => x.id === g.id)).map(g => g.id); if (fuera.length) await listo(sb.from('gasto_glosa').delete().in('id', fuera));
+      for (const { id, ...x } of filas) { const a = id && data.find(g => g.id === id); if (!a) await listo(sb.from('gasto_glosa').insert(x)); else if (a.texto !== x.texto || a.categoria !== x.categoria || a.orden !== x.orden) await listo(sb.from('gasto_glosa').update(x).eq('id', id)); }
+      cerrarModal(); aviso('Glosas guardadas');
+    } catch (e) { b.disabled = false; aviso('No se pudo guardar: ' + errorDe(e), true); }
   };
 }
 
