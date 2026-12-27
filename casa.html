@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0081A6">
+<title>Tarjeta adicional · Santino Design</title>
+<link rel="icon" type="image/png" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<!-- Módulo de Liliana (T-376, 27-dic-2026, migración 0147): una sola pantalla en el celular, con clics y sin escribir.
+     Total del ciclo contra la meta, gráfico de 13 meses con la franja de la meta, cargos por aclarar arriba y el resto plegado.
+     Solo ve y marca sus cargos: la base impide cualquier otra lectura (rol «casa»). Harold también puede abrirla para verla como ella.
+     Colores del Manual de Marca (R-081): solo #0081A6, #474747 y blanco. -->
+<style>
+:root{--az:#0081A6;--gr:#474747;--az08:rgba(0,129,166,.08);--az15:rgba(0,129,166,.15);--az40:rgba(0,129,166,.4);--gr08:rgba(71,71,71,.08);--gr30:rgba(71,71,71,.3);--gr60:rgba(71,71,71,.65)}
+*{box-sizing:border-box}
+html{background:#fff}
+body{margin:0 auto;max-width:520px;padding:14px 14px 40px;background:#fff;color:var(--gr);font:400 14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+header img{height:30px;width:auto;display:block}
+header .der{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--gr60);text-align:right}
+header select,header button{font:inherit;font-size:12px;color:var(--gr);border:1px solid var(--gr30);border-radius:8px;background:#fff;padding:5px 8px}
+h1{font-size:18px;font-weight:600;margin:4px 0 12px;color:var(--gr)}
+h2{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--az);margin:20px 0 8px}
+.card{border:1px solid var(--az15);border-radius:14px;padding:14px;background:#fff}
+.big{font-size:32px;font-weight:600;color:var(--az);line-height:1.1}
+.big.over{color:var(--gr)}
+.sub{font-size:13px;color:var(--gr60);margin-top:2px}
+.bar{position:relative;height:14px;border-radius:7px;background:var(--gr08);margin:14px 0 6px;overflow:hidden}
+.bar .band{position:absolute;top:0;bottom:0;background:var(--az15)}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--az);border-radius:7px 0 0 7px;transition:width .4s}
+.bar .fill.over{background:var(--gr)}
+.scale{position:relative;height:16px;font-size:11px;color:var(--gr60)}
+.scale span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.scale span:first-child{transform:none}
+.kv{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.kv div{flex:1 1 30%;background:var(--az08);border-radius:10px;padding:8px 10px;min-width:96px}
+.kv b{display:block;font-size:15px;font-weight:600;color:var(--gr)}
+.kv span{font-size:11px;color:var(--gr60)}
+.kv div.alert{background:var(--gr)}
+.kv div.alert b,.kv div.alert span{color:#fff}
+svg{display:block;width:100%;height:auto}
+.note{font-size:12px;color:var(--gr60);margin-top:8px}
+.prog{font-size:13px;margin:0 0 8px}
+.prog b{color:var(--az)}
+.q{border:1px solid var(--az40);border-radius:14px;padding:12px;margin-bottom:10px;background:#fff}
+.q.done{border-color:var(--gr30);background:var(--gr08)}
+.q .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.q .name{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.q .amt{font-weight:600;white-space:nowrap}
+.q .when{font-size:12px;color:var(--gr60)}
+.q .ask{font-size:13px;margin:6px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12px;color:var(--gr);background:#fff;border:1px solid var(--gr30);border-radius:999px;padding:7px 11px;min-height:34px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--az);border-color:var(--az);color:#fff}
+.chip.no[aria-pressed=true]{background:var(--gr);border-color:var(--gr)}
+.q input[type=text]{width:100%;margin-top:8px;font:inherit;font-size:13px;color:var(--gr);border:1px solid var(--gr30);border-radius:10px;padding:8px 10px;background:#fff}
+.q input:focus,.chip:focus-visible,button.big-btn:focus-visible{outline:2px solid var(--az);outline-offset:1px}
+.foto{font:inherit;font-size:12px;color:var(--az);background:none;border:0;padding:8px 0 0;cursor:pointer;text-decoration:underline}
+button.big-btn{display:block;width:100%;font:inherit;font-weight:500;font-size:14px;color:#fff;background:var(--az);border:0;border-radius:12px;padding:12px;margin:10px 0 0;cursor:pointer}
+button.big-btn[disabled]{background:var(--gr30);cursor:default}
+details{border:1px solid var(--az15);border-radius:14px;padding:0 12px;margin-top:10px}
+details>summary{cursor:pointer;padding:12px 0;font-weight:500;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"▾";float:right;color:var(--az)}
+details[open]>summary::after{content:"▴"}
+.r{padding:9px 0;border-top:1px solid var(--gr08)}
+.r .l1{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.r .l1 .nm{overflow-wrap:anywhere}
+.r .l1 .am{white-space:nowrap;font-weight:500}
+.r .l2{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:5px}
+.r .when{font-size:11px;color:var(--gr60)}
+.r .chip{font-size:11px;padding:4px 9px;min-height:28px}
+.r.s-taller .nm,.r.s-devuelto .nm{color:var(--gr60)}
+.tag{font-size:10px;border:1px solid var(--az40);color:var(--az);border-radius:6px;padding:0 5px;margin-left:5px;white-space:nowrap}
+.msg{font-size:13px;border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--az08)}
+.msg.warn{background:var(--gr);color:#fff}
+.hide{display:none!important}
+footer{margin-top:22px;font-size:12px;color:var(--gr60)}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <img alt="Santino Design" src="logo.png">
+  <div class="der"><span id="ciclo-txt"></span><select id="ciclo-sel" class="hide" aria-label="Ciclo"></select><a id="volver" class="hide" href="./#/otros/gastos" style="color:var(--az)">‹ Gastos</a><button id="salir" type="button">Salir</button></div>
+</header>
+<h1>Gastos de la tarjeta adicional</h1>
+<div id="msg" class="msg">Cargando tus gastos…</div>
+
+<main id="main" class="hide">
+  <section class="card" aria-label="Resumen del ciclo">
+    <div class="sub">Lo tuyo en este ciclo</div>
+    <div class="big" id="total">$0</div>
+    <div class="sub" id="vs"></div>
+    <div class="bar" aria-hidden="true"><div class="band" id="band"></div><div class="fill" id="fill"></div></div>
+    <div class="scale"><span style="left:0">$0</span><span id="sc-min"></span></div>
+    <div class="kv">
+      <div><b id="k-avg">–</b><span>promedio de los últimos 6 ciclos</span></div>
+      <div id="k-tall-box"><b id="k-tall">$0</b><span>del taller, no cuenta en tu meta</span></div>
+      <div id="k-nolose-box" class="hide alert"><b id="k-nolose">$0</b><span>no los conoces, Harold los revisa</span></div>
+    </div>
+  </section>
+
+  <h2>Mes a mes</h2>
+  <section class="card" aria-label="Gasto por mes">
+    <svg id="chart" viewBox="0 0 360 150" role="img" aria-label="Gasto por mes comparado con la meta"></svg>
+    <div class="note" id="chart-note"></div>
+  </section>
+
+  <h2>Revisa esto</h2>
+  <p class="prog" id="prog"></p>
+  <div id="qs"></div>
+
+  <button id="resto-btn" class="big-btn" type="button"></button>
+  <details id="det">
+    <summary id="det-sum">Ver todos los demás cargos</summary>
+    <div id="rows"></div>
+  </details>
+</main>
+
+<footer>Los cargos entran cada mes, cuando sale el estado de cuenta (día 24). Lo que marcas aquí lo ve Harold al instante: no tienes que escribir ni mandar audios.</footer>
+<input type="file" id="in-foto" accept="image/*" capture="environment" hidden>
+
+<script>
+(function () {
+  'use strict';
+  var sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
+  var $ = function (i) { return document.getElementById(i); };
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var CHIPS = [['mio', 'Es mío', ''], ['taller', 'Del taller', ''], ['nolose', 'No lo conozco', 'no'], ['devuelto', 'Se devolvió', '']];
+  var CHIPS_ROW = [['mio', 'Es mío', ''], ['taller', 'Taller', ''], ['nolose', 'No lo conozco', 'no']];
+  var yo = null, ciclos = {}, cicloId = null, cargos = {}, meses = {}, meta = { min: 800000, max: 1000000 };
+  var fotoDe = null, notaT = {};
+
+  function clp(n) { return (n < 0 ? '−' : '') + '$' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function fdate(s) { var p = String(s || '').split('-'); return p.length === 3 ? (+p[2]) + ' ' + MESES[(+p[1]) - 1] : ''; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function msg(t, warn) { var m = $('msg'); m.textContent = t; m.className = 'msg' + (warn ? ' warn' : ''); m.classList.remove('hide'); }
+  function errTxt(e) { return (e && (e.message || e.error_description)) || String(e); }
+
+  function eff(c) {   // «Todo bien con los otros» deja como míos los que no tenían pregunta
+    var st = c.estado || 'pendiente';
+    if (st !== 'pendiente') return st;
+    var ci = ciclos[cicloId] || {};
+    return (ci.resto_ok && !c.pregunta) ? 'mio' : 'pendiente';
+  }
+
+  /* ---------- guardar ---------- */
+  function guardar(id, patch) {
+    Object.keys(patch).forEach(function (k) { cargos[id][k] = patch[k]; });
+    pintar();
+    return sb.from('casa_cargo').update(patch).eq('id', id).then(function (r) {
+      if (r.error) { msg('No se pudo guardar: ' + errTxt(r.error) + '. Intenta otra vez.', true); cargar(); }
+    });
+  }
+
+  /* ---------- tarjetas ---------- */
+  function chipsDe(c, lista) {
+    var s = eff(c), ch = el('div', 'chips');
+    lista.forEach(function (x) {
+      var b = el('button', 'chip ' + x[2], x[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(x[0] === s));
+      b.onclick = function () { guardar(c.id, { estado: x[0] }); };
+      ch.appendChild(b);
+    });
+    return ch;
+  }
+  function fotoBtn(c) {
+    var b = el('button', 'foto', c.foto_path ? '📎 Ver la foto (tocar para cambiarla)' : '📷 Agregar una foto (opcional)'); b.type = 'button';
+    b.onclick = function () {
+      if (c.foto_path) { sb.storage.from('documentos').createSignedUrl(c.foto_path, 600).then(function (r) { if (r.data && confirm('¿Cambiar la foto por otra? (Aceptar = sacar una nueva, Cancelar = verla)')) { fotoDe = c.id; $('in-foto').click(); } else if (r.data) { window.open(r.data.signedUrl, '_blank'); } }); }
+      else { fotoDe = c.id; $('in-foto').click(); }
+    };
+    return b;
+  }
+  function tarjetaQ(c) {
+    var box = el('div', 'q' + (eff(c) !== 'pendiente' ? ' done' : '')), top = el('div', 'top');
+    top.appendChild(el('div', 'name', c.comercio)); top.appendChild(el('div', 'amt', clp(c.monto)));
+    box.appendChild(top); box.appendChild(el('div', 'when', fdate(c.fecha))); box.appendChild(el('div', 'ask', c.pregunta || '¿Qué fue?'));
+    box.appendChild(chipsDe(c, CHIPS));
+    var inp = el('input'); inp.type = 'text'; inp.placeholder = 'Nota si quieres (opcional)'; inp.value = c.nota || ''; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Nota de ' + c.comercio);
+    inp.oninput = function () { clearTimeout(notaT[c.id]); notaT[c.id] = setTimeout(function () { c.nota = inp.value; sb.from('casa_cargo').update({ nota: inp.value }).eq('id', c.id).then(function (r) { if (r.error) msg('No se pudo guardar la nota.', true); }); }, 700); };
+    box.appendChild(inp); box.appendChild(fotoBtn(c));
+    return box;
+  }
+  function filaR(c) {
+    var s = eff(c), box = el('div', 'r s-' + s), l1 = el('div', 'l1'), nm = el('span', 'nm', c.comercio);
+    if (c.cuota) nm.appendChild(el('span', 'tag', 'cuota viaje'));
+    l1.appendChild(nm); l1.appendChild(el('span', 'am', clp(c.monto))); box.appendChild(l1);
+    var l2 = el('div', 'l2'); l2.appendChild(el('span', 'when', fdate(c.fecha))); l2.appendChild(chipsDe(c, CHIPS_ROW)); box.appendChild(l2);
+    return box;
+  }
+
+  /* ---------- pintar ---------- */
+  function lista() { return Object.keys(cargos).map(function (k) { return cargos[k]; }).sort(function (a, b) { return a.fecha.localeCompare(b.fecha) || a.id - b.id; }); }
+  function pintar() {
+    var L = lista(), qs = $('qs'), rows = $('rows');
+    var activo = document.activeElement; if (activo && activo.tagName === 'INPUT' && qs.contains(activo)) { actualizarTotales(L); return; }   // no pisar lo que está escribiendo
+    qs.textContent = ''; rows.textContent = '';
+    L.forEach(function (c) { (c.pregunta ? qs : rows).appendChild(c.pregunta ? tarjetaQ(c) : filaR(c)); });
+    actualizarTotales(L);
+  }
+  function sumBy(L, fn) { var t = 0; L.forEach(function (c) { if (fn(eff(c))) t += +c.monto || 0; }); return t; }
+  function actualizarTotales(L) {
+    var total = sumBy(L, function (s) { return s === 'mio' || s === 'pendiente'; }), tall = sumBy(L, function (s) { return s === 'taller'; }), nolose = sumBy(L, function (s) { return s === 'nolose'; });
+    $('total').textContent = clp(total); $('total').className = 'big' + (total > meta.max ? ' over' : '');
+    var vs;
+    if (total < meta.min) vs = 'Vas bajo la meta: te quedan ' + clp(meta.max - total) + ' hasta ' + clp(meta.max);
+    else if (total <= meta.max) vs = 'Dentro de la meta, te quedan ' + clp(meta.max - total) + ' hasta ' + clp(meta.max);
+    else vs = 'Te pasaste ' + clp(total - meta.max) + ' sobre la meta de ' + clp(meta.max);
+    $('vs').textContent = vs;
+    var top = Math.max(meta.max * 1.4, total * 1.05);
+    $('band').style.left = (meta.min / top * 100) + '%'; $('band').style.width = ((meta.max - meta.min) / top * 100) + '%';
+    var f = $('fill'); f.style.width = Math.min(100, Math.max(0, total / top * 100)) + '%'; f.className = 'fill' + (total > meta.max ? ' over' : '');
+    $('sc-min').textContent = 'meta ' + clp(meta.min) + ' a ' + clp(meta.max); $('sc-min').style.left = ((meta.min + meta.max) / 2 / top * 100) + '%';
+    $('k-tall').textContent = clp(tall); $('k-tall-box').classList.toggle('hide', tall === 0);
+    $('k-nolose').textContent = clp(nolose); $('k-nolose-box').classList.toggle('hide', nolose === 0);
+    var Q = L.filter(function (c) { return c.pregunta; }), R = L.filter(function (c) { return !c.pregunta; });
+    var qPend = Q.filter(function (c) { return eff(c) === 'pendiente'; }).length, rPend = R.filter(function (c) { return eff(c) === 'pendiente'; }).length, ci = ciclos[cicloId] || {};
+    var pr = $('prog'); pr.textContent = '';
+    if (!Q.length && !rPend) pr.textContent = 'No hay nada por revisar.';
+    else if (!qPend && !rPend) { pr.appendChild(el('b', null, 'Listo.')); pr.appendChild(document.createTextNode(' Ya revisaste todo este ciclo.')); }
+    else { pr.appendChild(el('b', null, String(qPend))); pr.appendChild(document.createTextNode(qPend === 1 ? ' cargo por aclarar. Toca la opción que corresponda.' : ' cargos por aclarar. Toca la opción que corresponda.')); }
+    var btn = $('resto-btn');
+    if (ci.resto_ok) { btn.textContent = 'Los demás cargos ya los marcaste como tuyos ✓'; btn.disabled = true; btn.classList.remove('hide'); }
+    else if (rPend > 0) { btn.textContent = 'Todo bien con los otros ' + rPend + ' cargos'; btn.disabled = false; btn.classList.remove('hide'); }
+    else btn.classList.add('hide');
+    $('det-sum').textContent = 'Ver el detalle de los otros ' + R.length + ' cargos'; $('det').classList.toggle('hide', R.length === 0);
+    grafico(total);
+    $('main').classList.remove('hide'); $('msg').classList.add('hide');
+  }
+  function grafico(vivo) {
+    var arr = Object.keys(meses).map(function (k) { return { id: k, v: +meses[k].total || 0, n: meses[k].nota || '' }; });
+    if (cicloId) { var hay = false; arr.forEach(function (x) { if (x.id === cicloId) { x.v = vivo; hay = true; } }); if (!hay) arr.push({ id: cicloId, v: vivo, n: '' }); }
+    arr.sort(function (a, b) { return a.id.localeCompare(b.id); }); arr = arr.slice(-13);
+    var svg = $('chart'); svg.textContent = '';
+    var NS = 'http://www.w3.org/2000/svg', W = 360, H = 150, Lm = 4, Rm = 4, T = 14, B = 22, cw = W - Lm - Rm, ch = H - T - B;
+    function mk(n, a) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); return e; }
+    if (!arr.length) return;
+    var mx = Math.max(meta.max * 1.25, Math.max.apply(null, arr.map(function (x) { return x.v; })) * 1.05), y = function (v) { return T + ch - (v / mx * ch); };
+    svg.appendChild(mk('rect', { x: Lm, y: y(meta.max), width: cw, height: y(meta.min) - y(meta.max), fill: 'rgba(0,129,166,.15)' }));
+    svg.appendChild(mk('line', { x1: Lm, x2: W - Rm, y1: y(meta.max), y2: y(meta.max), stroke: '#0081A6', 'stroke-width': '.8', 'stroke-dasharray': '3 3' }));
+    var tl = mk('text', { x: Lm + 2, y: y(meta.max) - 3, 'text-anchor': 'start', 'font-size': '7', fill: '#0081A6' }); tl.textContent = 'meta ' + Math.round(meta.min / 1000) + ' a ' + Math.round(meta.max / 1000) + ' mil'; svg.appendChild(tl);
+    var bw = cw / arr.length, notas = [];
+    arr.forEach(function (x, i) {
+      var bx = Lm + i * bw + bw * .16, w = bw * .68, yy = y(x.v), live = x.id === cicloId;
+      svg.appendChild(mk('rect', { x: bx, y: yy, width: w, height: Math.max(1, T + ch - yy), rx: 2, fill: x.v > meta.max ? '#474747' : '#0081A6', opacity: live ? '1' : '.82' }));
+      var t = mk('text', { x: bx + w / 2, y: yy - 2, 'text-anchor': 'middle', 'font-size': '7', fill: '#474747' }); t.textContent = Math.round(x.v / 1000); svg.appendChild(t);
+      var m = +x.id.split('-')[1], lb = mk('text', { x: bx + w / 2, y: H - 9, 'text-anchor': 'middle', 'font-size': '8', fill: '#474747', 'font-weight': live ? '700' : '400' }); lb.textContent = MESES[m - 1]; svg.appendChild(lb);
+      if (x.id.slice(5) === '01' || i === 0) { var yl = mk('text', { x: bx + w / 2, y: H - 1, 'text-anchor': 'middle', 'font-size': '6', fill: 'rgba(71,71,71,.65)' }); yl.textContent = x.id.slice(0, 4); svg.appendChild(yl); }
+      if (x.n) notas.push(MESES[m - 1] + ': ' + x.n);
+    });
+    var u6 = arr.slice(-6), a = u6.reduce(function (s, x) { return s + x.v; }, 0) / u6.length;
+    $('k-avg').textContent = clp(a);
+    $('chart-note').textContent = 'Cifras en miles de pesos, por ciclo de tarjeta (del 25 al 24). Gris: sobre la meta.' + (notas.length ? ' ' + notas.join('. ') + '.' : '');
+  }
+
+  /* ---------- datos ---------- */
+  function selector() {
+    var ids = Object.keys(ciclos).sort().reverse(), sel = $('ciclo-sel'); sel.textContent = '';
+    ids.forEach(function (id) { var o = el('option', null, ciclos[id].etiqueta || id); o.value = id; sel.appendChild(o); });
+    sel.value = cicloId; sel.classList.toggle('hide', ids.length < 2);
+    $('ciclo-txt').textContent = ids.length < 2 ? ('Ciclo ' + ((ciclos[cicloId] || {}).etiqueta || '')) : '';
+  }
+  function cargar() {
+    return Promise.all([sb.from('casa_ciclo').select('*'), sb.from('casa_mes').select('*'), sb.from('casa_meta').select('*').limit(1)]).then(function (r) {
+      for (var i = 0; i < r.length; i++) if (r[i].error) throw r[i].error;
+      ciclos = {}; r[0].data.forEach(function (c) { ciclos[c.id] = c; });
+      meses = {}; r[1].data.forEach(function (m) { meses[m.ciclo] = m; });
+      if (r[2].data[0]) meta = { min: r[2].data[0].minimo, max: r[2].data[0].maximo };
+      var ids = Object.keys(ciclos).sort();
+      if (!ids.length) { msg('Todavía no hay cargos cargados. Harold los sube cuando sale el estado de cuenta.'); return null; }
+      if (!cicloId || !ciclos[cicloId]) cicloId = ids[ids.length - 1];
+      selector();
+      return sb.from('casa_cargo').select('*').eq('ciclo', cicloId).order('fecha').order('id').limit(1000);
+    }).then(function (r) {
+      if (!r) return;
+      if (r.error) throw r.error;
+      cargos = {}; r.data.forEach(function (c) { cargos[c.id] = c; });
+      pintar();
+    }).catch(function (e) { msg('No se pudieron leer los cargos: ' + errTxt(e) + '. Recarga la página.', true); });
+  }
+
+  /* ---------- foto de un cargo ---------- */
+  $('in-foto').onchange = function (ev) {
+    var f = ev.target.files[0]; ev.target.value = ''; if (!f || !fotoDe) return;
+    var id = fotoDe; fotoDe = null; msg('Subiendo la foto…');
+    createImageBitmap(f).then(function (bmp) {
+      var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.82); });
+    }).then(function (blob) {
+      var ruta = 'casa/' + id + '/' + Date.now().toString(36) + '.jpg';
+      return sb.storage.from('documentos').upload(ruta, blob, { contentType: 'image/jpeg' }).then(function (r) { if (r.error) throw r.error; return guardar(id, { foto_path: ruta }); });
+    }).then(function () { $('msg').classList.add('hide'); }).catch(function (e) { msg('No se pudo subir la foto: ' + errTxt(e), true); });
+  };
+  $('resto-btn').onclick = function () {
+    if (!cicloId) return; ciclos[cicloId].resto_ok = true; pintar();
+    sb.from('casa_ciclo').update({ resto_ok: true }).eq('id', cicloId).then(function (r) { if (r.error) { msg('No se pudo guardar: ' + errTxt(r.error), true); cargar(); } });
+  };
+  $('ciclo-sel').onchange = function (e) { cicloId = e.target.value; cargar(); };
+  $('salir').onclick = function () { sb.auth.signOut().then(function () { location.href = './'; }); };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && yo) cargar(); });   // al volver a la pantalla se ve lo que Harold cambió
+
+  /* ---------- acceso ---------- */
+  sb.auth.getSession().then(function (s) {
+    if (!s.data.session) { location.replace('./'); return null; }   // entra por la app de siempre y vuelve aquí solo
+    return sb.rpc('mi_perfil', {});
+  }).then(function (r) {
+    if (!r) return;
+    yo = r.data;
+    if (!yo || yo.requiere_2fa || (yo.rol !== 'casa' && yo.rol !== 'admin')) { location.replace('./'); return; }
+    if (yo.rol === 'admin') { $('volver').classList.remove('hide'); }
+    return cargar();
+  }).catch(function (e) { msg('No se pudo entrar: ' + errTxt(e), true); });
+})();
+</script>
+</body>
+</html>

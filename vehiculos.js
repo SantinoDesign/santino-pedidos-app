@@ -67,8 +67,9 @@ async function vOtros() {
     resumen = `<div class="gris">${D.veh.filter(v => v.activo).length} vehículos</div><div>${resumen}</div>`;
   } catch (e) { resumen = `<div class="gris">${esc(errorDe(e))}</div>`; }
   const tareas = typeof tarTarjeta === 'function' ? await tarTarjeta() : '';   // Objetivos (antes «Tareas del día», 16-nov-2026)
-  const semana = typeof semTarjeta === 'function' ? await semTarjeta(sb, esc) : '';   // Mi semana primero (semana.js, 20-dic-2026)
-  $('.contenido').innerHTML = `<div class="otros-modulos">${semana}${tareas}
+  const semana = typeof semTarjeta === 'function' ? await semTarjeta(sb, esc) : '';
+  const gastos = typeof gasTarjeta === 'function' ? await gasTarjeta() : '';   // Gastos (gastos.js, 27-dic-2026)   // Mi semana primero (semana.js, 20-dic-2026)
+  $('.contenido').innerHTML = `<div class="otros-modulos">${semana}${tareas}${gastos}
     <a class="modulo" href="#/otros/vehiculos"><div class="modulo-t">🚚 Vehículos</div><div class="gris">Papeles de cada vehículo, vencimientos, calendario y mantenciones</div>${resumen}</a>
   </div>`;
 }
