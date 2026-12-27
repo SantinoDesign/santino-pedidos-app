@@ -1,6 +1,6 @@
 /* Santino Pedidos · Otros > Gastos (T-376, 27-dic-2026, migración 0147).
-   Harold (27-dic): «mejor en la aplicación de Santino ... es más simple y está todo integrado». Los Excel de gastos quedan congelados: la base es la
-   fuente única. Escáner de boletas y facturas con la cámara del celular (recorte, blanco y negro legible, varias páginas), glosa (el voucher dice el
+   Harold (27-dic): «mejor en la aplicación de Santino ... es más simple y está todo integrado». Los gastos con boleta viven en la
+   base. Escáner de boletas y facturas con la cámara del celular (recorte, blanco y negro legible, varias páginas), glosa (el voucher dice el
    monto pero no qué fue) y la foto pegada al mismo gasto. Harold ve todo; Alexis ve y marca SOLO lo suyo (la base lo impone, no esta pantalla).
    Estados: pendiente de clasificar, clasificado, rendido al contador (mes). Clasificar empresa o personal lo decide Harold (R-303).
    Archivos en documentos/gastos/<usuario>/<AAAA-MM>/. Se carga antes de app.js y usa sus utilidades (sb, yo, $, esc, aviso, modal, barra…). */
@@ -9,7 +9,9 @@
 const GAS = { mes: null, filtro: 'todos', persona: 'todas', datos: [], nombres: {}, urls: {} };
 const GAS_CAT = ['Bencina camioneta', 'Taller', 'Insumos taller', 'Herramientas', 'Colación', 'Proyecto a medida', 'Cocina a medida', 'Viaje', 'Suscripción', 'Otro'];
 const GAS_MEDIO = ['Por confirmar', 'CMR titular', 'CMR adicional', 'Transferencia', 'Efectivo', 'Otro'];
-const GAS_TIPO = ['Boleta', 'Factura', 'Voucher', 'Otro'];
+const GAS_TIPO = ['Boleta', 'Factura', 'Voucher', 'Otro', 'Sin comprobante'];   // «Sin comprobante»: se cuenta, pero no va a la rendición del contador (0148)
+const gasSinComp = g => g.tipo === 'Sin comprobante';
+const gasPorLeer = g => g.monto == null;   // foto sola: Claude lee después el monto y el IVA (scripts/leer_fotos_gastos.js)
 const GAS_PERT = [['Empresa', 'Taller o empresa'], ['Personal', 'Personal'], ['Por clasificar', 'No sé']];
 const GAS_CUENTA = { 'Colación': 'Colación', 'Bencina camioneta': 'Movilización', 'Viaje': 'Movilización', 'Suscripción': 'Servicios' };   // «Nombre cuenta» de la rendición al contador
 const gasEsAdmin = () => yo && yo.rol === 'admin';
@@ -17,7 +19,7 @@ const gasMesDe = f => f.slice(0, 7);
 const gasMesTxt = m => { const [a, n] = m.split('-'); return MESES_L[+n - 1] + ' ' + a; };
 const gasMesMas = (m, d) => { const [a, n] = m.split('-').map(Number); const x = new Date(a, n - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 const gasSigMes = m => { const [a, n] = m.split('-').map(Number); const x = new Date(a, n, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-01`; };
-const gasMon = n => (n < 0 ? '−' : '') + pesos(Math.abs(n));
+const gasMon = n => n == null ? 'por leer' : (n < 0 ? '−' : '') + pesos(Math.abs(n));
 const gasCss = () => {
   if (document.getElementById('gas-css')) return;
   const s = document.createElement('style'); s.id = 'gas-css';
@@ -60,7 +62,7 @@ async function vGastos() {
   app.innerHTML = barra('#/otros') + `<div class="sub"><a href="#/otros">Otros</a> › Gastos</div><div class="contenido"><div class="cargando">Cargando…</div></div>`;
   await gasCargar();
   const D = GAS.datos, esH = gasEsAdmin();
-  const vis = D.filter(g => (GAS.filtro === 'todos' || (GAS.filtro === 'pendiente' && g.estado === 'pendiente') || (GAS.filtro === 'clasificado' && g.estado === 'clasificado') || (GAS.filtro === 'rendido' && g.estado === 'rendido') || (GAS.filtro === 'verificar' && g.verificar && !g.verificado_en))
+  const vis = D.filter(g => (GAS.filtro === 'todos' || (GAS.filtro === 'pendiente' && g.estado === 'pendiente') || (GAS.filtro === 'clasificado' && g.estado === 'clasificado') || (GAS.filtro === 'rendido' && g.estado === 'rendido') || (GAS.filtro === 'verificar' && g.verificar && !g.verificado_en) || (GAS.filtro === 'sincomp' && gasSinComp(g)) || (GAS.filtro === 'leer' && gasPorLeer(g)))
     && (GAS.persona === 'todas' || g.registrado_por === GAS.persona));
   const suma = f => D.filter(f).reduce((s, g) => s + g.monto, 0), cuenta = f => D.filter(f).length;
   const pers = [...new Set(D.map(g => g.registrado_por))];
@@ -73,11 +75,11 @@ async function vGastos() {
     <button class="btn primario gas-grande" id="gas-nuevo">📷 Escanear boleta o factura</button>
     ${adicional}
     <div class="gas-res"><div><b>${gasMon(suma(() => true))}</b><span>${D.length} gasto${D.length === 1 ? '' : 's'} del mes</span></div>
-      <div><b>${gasMon(suma(g => g.pertenece === 'Empresa'))}</b><span>de la empresa</span></div>
+      <div><b>${gasMon(suma(g => g.pertenece === 'Empresa'))}</b><span>de la empresa${cuenta(g => g.pertenece === 'Empresa' && gasSinComp(g)) ? ` (${gasMon(suma(g => g.pertenece === 'Empresa' && gasSinComp(g)))} sin comprobante)` : ''}</span></div>
       <div><b>${gasMon(suma(g => g.pertenece === 'Personal'))}</b><span>personal</span></div>
       <div><b>${cuenta(g => g.estado === 'pendiente')}</b><span>por clasificar (${gasMon(suma(g => g.estado === 'pendiente'))})</span></div></div>
     ${pers.length > 1 || esH ? `<div class="gas-res">${pers.map(p => `<div><b>${gasMon(suma(g => g.registrado_por === p))}</b><span>${esc(GAS.nombres[p] || 'otro')} · ${cuenta(g => g.registrado_por === p)}</span></div>`).join('')}</div>` : ''}
-    <div class="gas-top"><select id="gas-f">${[['todos', 'Todos'], ['pendiente', 'Por clasificar'], ['clasificado', 'Clasificados'], ['rendido', 'Rendidos al contador'], ...(porVerificar ? [['verificar', `Por verificar (${porVerificar})`]] : [])].map(([v, t]) => `<option value="${v}"${GAS.filtro === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <div class="gas-top"><select id="gas-f">${[['todos', 'Todos'], ['pendiente', 'Por clasificar'], ['clasificado', 'Clasificados'], ['rendido', 'Rendidos al contador'], ...(cuenta(gasSinComp) ? [['sincomp', `Sin comprobante (${cuenta(gasSinComp)})`]] : []), ...(cuenta(gasPorLeer) ? [['leer', `Fotos por leer (${cuenta(gasPorLeer)})`]] : []), ...(porVerificar ? [['verificar', `Por verificar (${porVerificar})`]] : [])].map(([v, t]) => `<option value="${v}"${GAS.filtro === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       ${esH && pers.length > 1 ? `<select id="gas-p"><option value="todas">Todas las personas</option>${pers.map(p => `<option value="${p}"${GAS.persona === p ? ' selected' : ''}>${esc(GAS.nombres[p] || 'otro')}</option>`).join('')}</select>` : ''}</div>
     <div id="gas-lista">${vis.length ? vis.map(g => gasFila(g)).join('') : '<div class="gris" style="padding:20px;text-align:center">No hay gastos con este filtro. Toca «Escanear boleta o factura» para anotar uno.</div>'}</div>`;
   $('#gas-ant').onclick = () => { GAS.mes = gasMesMas(GAS.mes, -1); vGastos(); };
@@ -94,8 +96,8 @@ function gasFila(g) {
   const nf = (g.fotos || []).length;
   const est = g.estado === 'pendiente' ? '<span class="chip saldo">por clasificar</span>' : g.estado === 'rendido' ? `<span class="chip">rendido ${esc(g.rendido_mes || '')}</span>` : '<span class="chip ok">clasificado</span>';
   return `<div class="gas-fila ${g.estado === 'pendiente' ? 'pend' : g.estado === 'rendido' ? 'rend' : ''}" data-id="${g.id}">
-    <div class="c1"><div class="nm">${esc(g.proveedor || '(sin proveedor)')}</div><div class="gl">${esc(g.glosa || '')}</div>
-      <div class="gas-chips">${est}<span class="chip">${esc(g.pertenece)}</span>${g.categoria ? `<span class="chip">${esc(g.categoria)}</span>` : ''}${g.proyecto ? `<span class="chip inst">${esc(g.proyecto)}</span>` : ''}<span class="chip">${esc(g.tipo)}${g.n_documento ? ' ' + esc(g.n_documento) : ''}</span><span class="chip">${esc(g.medio_pago)}</span>${nf ? `<span class="chip ok">📎 ${nf}</span>` : '<span class="chip urgente">sin foto</span>'}${g.verificar && !g.verificado_en ? '<span class="chip veh-falta">por verificar</span>' : ''}</div></div>
+    <div class="c1"><div class="nm">${esc(g.proveedor || (gasPorLeer(g) ? 'Foto por leer' : '(sin proveedor)'))}</div><div class="gl">${esc(g.glosa || '')}</div>
+      <div class="gas-chips">${est}<span class="chip">${esc(g.pertenece)}</span>${g.categoria ? `<span class="chip">${esc(g.categoria)}</span>` : ''}${g.proyecto ? `<span class="chip inst">${esc(g.proyecto)}</span>` : ''}<span class="chip">${esc(g.tipo)}${g.n_documento ? ' ' + esc(g.n_documento) : ''}</span><span class="chip">${esc(g.medio_pago)}</span>${g.iva ? `<span class="chip">IVA ${pesos(g.iva)}</span>` : ''}${nf ? `<span class="chip ok">📎 ${nf}</span>` : gasSinComp(g) ? '' : '<span class="chip urgente">sin foto</span>'}${g.verificar && !g.verificado_en ? '<span class="chip veh-falta">por verificar</span>' : ''}</div></div>
     <div style="text-align:right"><div class="mt">${gasMon(g.monto)}</div><div class="gris" style="font-size:12px">${fecha(g.fecha)}</div><div class="gris" style="font-size:12px">${esc(gasQuien(g))}</div></div></div>`;
 }
 /* Harold: cargos de la tarjeta adicional que Liliana marcó «del taller» o «no lo conozco» y todavía no tienen su gasto */
@@ -119,7 +121,7 @@ async function gasForm(g, previo) {
     <div><b style="font-size:13px">Fotos de la boleta o factura</b><div class="gas-fotos" id="gf-fotos"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn primario" type="button" id="gf-cam">📷 Sacar foto</button><button class="btn" type="button" id="gf-gal">Elegir de la galería o PDF</button></div></div>
     <form id="gf" class="campos" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-      <label class="campo">Monto $<input name="monto" inputmode="numeric" required value="${d.monto === '' ? '' : Math.abs(d.monto)}" autocomplete="off"></label>
+      <label class="campo">Monto $<input name="monto" inputmode="numeric" required value="${d.monto === '' || d.monto == null ? '' : Math.abs(d.monto)}" autocomplete="off"></label>
       <label class="campo">Fecha<input type="date" name="fecha" required value="${esc(d.fecha)}"></label>
       <label class="campo" style="grid-column:1/-1">Proveedor (¿a quién se pagó?)<input name="proveedor" value="${esc(d.proveedor)}" autocomplete="off"></label>
       <label class="campo" style="grid-column:1/-1">Glosa: ¿qué fue? <textarea name="glosa" required rows="2" placeholder="Ej.: bencina de la camioneta, tornillos para la cocina de Bucalemu">${esc(d.glosa)}</textarea></label>
@@ -129,12 +131,12 @@ async function gasForm(g, previo) {
       <label class="campo">Documento<select name="tipo">${GAS_TIPO.map(c => `<option${d.tipo === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
       <label class="campo">N° del documento<input name="n_documento" value="${esc(d.n_documento || '')}" autocomplete="off"></label>
       <label class="campo" style="grid-column:1/-1">Proyecto o pedido (opcional)<input name="proyecto" value="${esc(d.proyecto || '')}" placeholder="Ej.: P26-020 Cocina Bucalemu" autocomplete="off"></label>
-      ${esH && !nuevo ? `<label class="campo" style="grid-column:1/-1">Por verificar (opcional)<input name="verificar" value="${esc(d.verificar || '')}"></label>` : ''}
+      ${esH && !nuevo ? `<label class="campo">IVA $ (si lo trae)<input name="iva" inputmode="numeric" value="${d.iva || ''}" autocomplete="off"></label><label class="campo">Por verificar (opcional)<input name="verificar" value="${esc(d.verificar || '')}"></label>` : ''}
       ${esH ? `<label class="campo">Estado<select name="estado"><option value="pendiente"${d.estado === 'pendiente' ? ' selected' : ''}>Por clasificar</option><option value="clasificado"${d.estado === 'clasificado' ? ' selected' : ''}>Clasificado</option><option value="rendido"${d.estado === 'rendido' ? ' selected' : ''}>Rendido al contador</option></select></label>
       <label class="campo">Devolución<select name="signo"><option value="1">Es un gasto</option><option value="-1"${d.monto < 0 ? ' selected' : ''}>Es una devolución (abono)</option></select></label>` : ''}
     </form>
     ${g && g.verificar && !g.verificado_en && esH ? `<div class="gas-aviso">Por verificar: ${esc(g.verificar)} <button class="btn chico" id="gf-verif">Ya lo verifiqué</button></div>` : ''}
-    <div class="acciones">${!nuevo && (esH || d.estado === 'pendiente') ? '<button class="btn peligro" type="button" id="gf-borrar">Borrar</button>' : ''}<span class="espacio"></span><button class="btn" type="button" id="gf-cerrar">Cerrar</button>${bloqueado ? '' : '<button class="btn primario" type="button" id="gf-guardar">Guardar</button>'}</div>
+    <div class="acciones">${!nuevo && (esH || d.estado === 'pendiente') ? '<button class="btn peligro" type="button" id="gf-borrar">Borrar</button>' : ''}<span class="espacio"></span><button class="btn" type="button" id="gf-cerrar">Cerrar</button>${nuevo ? '<button class="btn borde" type="button" id="gf-solo" title="Claude lee después el monto y el IVA">Guardar solo la foto</button>' : ''}${bloqueado ? '' : '<button class="btn primario" type="button" id="gf-guardar">Guardar</button>'}</div>
     <input type="file" id="gf-in-cam" accept="image/*" capture="environment" hidden><input type="file" id="gf-in-gal" accept="image/*,application/pdf" multiple hidden>`);
   const pintarFotos = async () => {
     const cont = $('#gf-fotos', m); cont.innerHTML = '';
@@ -153,16 +155,17 @@ async function gasForm(g, previo) {
   $('#gf-cerrar', m).onclick = () => { nuevas.forEach(f => f.url && URL.revokeObjectURL(f.url)); cerrarModal(); };
   const vb = $('#gf-verif', m); if (vb) vb.onclick = async () => { const { error } = await sb.from('gasto').update({ verificado_en: hoyISO() }).eq('id', g.id); if (error) return aviso(errorDe(error), true); cerrarModal(); aviso('Verificado'); vGastos(); };
   const bb = $('#gf-borrar', m); if (bb) bb.onclick = async () => { if (!confirm('¿Borrar este gasto? Las fotos quedan en el respaldo del servidor pero ya no aparecerán.')) return; const { error } = await sb.from('gasto').delete().eq('id', g.id); if (error) return aviso(errorDe(error), true); cerrarModal(); aviso('Gasto borrado'); vGastos(); };
-  const bg = $('#gf-guardar', m); if (bg) bg.onclick = async () => {
+  const bg = $('#gf-guardar', m), bs = $('#gf-solo', m); if (bs) bs.onclick = () => { if (!nuevas.length) return aviso('Primero saca la foto', true); guardar(true); }; if (bg) bg.onclick = () => guardar(false);
+  const guardar = async soloFoto => {
     const f = new FormData($('#gf', m)); const monto = Math.round(Number(String(f.get('monto')).replace(/[^0-9]/g, '')));
-    if (!monto) return aviso('Falta el monto', true); if (!String(f.get('glosa')).trim()) return aviso('Escribe la glosa: ¿qué fue este gasto?', true);
+    if (!soloFoto && !monto) return aviso('Falta el monto (o toca «Guardar solo la foto»)', true); if (!soloFoto && !String(f.get('glosa')).trim()) return aviso('Escribe la glosa: ¿qué fue este gasto?', true);
     const signo = esH && f.get('signo') === '-1' ? -1 : 1;
-    const fila = { fecha: f.get('fecha'), monto: monto * signo, proveedor: String(f.get('proveedor') || '').trim(), glosa: String(f.get('glosa')).trim(), tipo: f.get('tipo'), pertenece: f.get('pertenece') || 'Por clasificar', categoria: f.get('categoria') || null,
+    const fila = { fecha: f.get('fecha'), monto: monto ? monto * signo : null, proveedor: String(f.get('proveedor') || '').trim(), glosa: String(f.get('glosa')).trim(), tipo: f.get('tipo'), pertenece: f.get('pertenece') || 'Por clasificar', categoria: f.get('categoria') || null,
       proyecto: String(f.get('proyecto') || '').trim() || null, medio_pago: f.get('medio_pago'), n_documento: String(f.get('n_documento') || '').trim() || null };
-    if (esH && !nuevo) { fila.estado = f.get('estado'); fila.verificar = String(f.get('verificar') || '').trim() || null; if (fila.estado === 'rendido' && !d.rendido_mes) fila.rendido_mes = gasMesDe(fila.fecha); if (fila.estado !== 'rendido') fila.rendido_mes = null; }
+    if (esH && !nuevo) { fila.estado = f.get('estado'); fila.verificar = String(f.get('verificar') || '').trim() || null; fila.iva = Number(String(f.get('iva') || '').replace(/[^0-9]/g, '')) || null; if (fila.estado === 'rendido' && !d.rendido_mes) fila.rendido_mes = gasMesDe(fila.fecha); if (fila.estado !== 'rendido') fila.rendido_mes = null; }
     if (esH && nuevo && d.cargo_casa_id) fila.cargo_casa_id = d.cargo_casa_id;
-    if (esH && nuevo && fila.pertenece !== 'Por clasificar') fila.estado = 'clasificado';
-    bg.disabled = true; bg.textContent = 'Guardando…';
+    if (esH && nuevo && monto && fila.pertenece !== 'Por clasificar') fila.estado = 'clasificado';
+    bg.disabled = true; bg.textContent = 'Guardando…'; if (bs) bs.disabled = true;
     try {
       const fotos = [...(d.fotos || [])];
       for (const [i, n] of nuevas.entries()) {
@@ -173,8 +176,8 @@ async function gasForm(g, previo) {
       fila.fotos = fotos;
       if (nuevo) { fila.uid = d.uid; const { error } = await sb.from('gasto').insert(fila); if (error) throw error; }
       else { const { error } = await sb.from('gasto').update(fila).eq('id', g.id); if (error) throw error; }
-      nuevas.forEach(f => f.url && URL.revokeObjectURL(f.url)); cerrarModal(); aviso(nuevo ? 'Gasto guardado con su foto' : 'Gasto actualizado'); vGastos();
-    } catch (e) { bg.disabled = false; bg.textContent = 'Guardar'; aviso('No se pudo guardar: ' + errorDe(e), true); }
+      nuevas.forEach(f => f.url && URL.revokeObjectURL(f.url)); cerrarModal(); aviso(nuevo && !monto ? 'Foto guardada: el monto se lee después' : nuevo ? 'Gasto guardado' : 'Gasto actualizado'); vGastos();
+    } catch (e) { bg.disabled = false; bg.textContent = 'Guardar'; if (bs) bs.disabled = false; aviso('No se pudo guardar: ' + errorDe(e), true); }
   };
 }
 
@@ -242,7 +245,7 @@ function gasBlancoNegro(c) {
 /* ---------- rendición al contador (Harold) ---------- */
 const gasCuenta = g => GAS_CUENTA[g.categoria] || 'Otros';
 function gasCsv() {
-  const F = GAS.datos.filter(g => g.pertenece === 'Empresa' && g.estado !== 'pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const F = GAS.datos.filter(g => g.pertenece === 'Empresa' && g.estado !== 'pendiente' && !gasSinComp(g)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (!F.length) return aviso('No hay gastos de la empresa clasificados en este mes', true);
   const cel = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   const filas = [['N°', 'Detalle', 'Tipo Documento', 'N° Documento', 'Fecha Documento', 'Medio de pago', 'Observación del gasto', 'Valor', 'Nombre cuenta', 'Respaldo'], ...F.map((g, i) => [i + 1, (g.proveedor + (g.glosa ? ': ' + g.glosa : '')).trim(), g.tipo, g.n_documento || '', g.fecha, g.medio_pago, g.proyecto || '', g.monto, gasCuenta(g), (g.fotos || []).length ? 'sí' : 'no'])];
@@ -251,10 +254,10 @@ function gasCsv() {
   aviso(`Descargados ${F.length} gastos. El Excel con los respaldos lo arma Claude con «exportar_gastos.py ${GAS.mes}».`);
 }
 async function gasRendir() {
-  const L = GAS.datos.filter(g => g.pertenece === 'Empresa' && g.estado === 'clasificado'), P = GAS.datos.filter(g => g.estado === 'pendiente'), S = L.filter(g => !(g.fotos || []).length);
+  const C = GAS.datos.filter(g => g.pertenece === 'Empresa' && g.estado === 'clasificado'), L = C.filter(g => !gasSinComp(g)), N = C.length - L.length, P = GAS.datos.filter(g => g.estado === 'pendiente'), S = L.filter(g => !(g.fotos || []).length);
   if (!L.length) return aviso('No hay gastos de la empresa «clasificados» para rendir en ' + gasMesTxt(GAS.mes), true);
   const t = L.reduce((s, g) => s + g.monto, 0);
-  if (!confirm(`Marcar como RENDIDOS ${L.length} gastos de la empresa de ${gasMesTxt(GAS.mes)} por ${pesos(t)}.\n${S.length ? `\nOJO: ${S.length} no tienen foto de respaldo.` : ''}${P.length ? `\n${P.length} gasto(s) por clasificar quedan fuera.` : ''}\n\nRendido significa que ya se lo mandaste al contador. ¿Seguir?`)) return;
+  if (!confirm(`Marcar como RENDIDOS ${L.length} gastos de la empresa de ${gasMesTxt(GAS.mes)} por ${pesos(t)}.\n${S.length ? `\nOJO: ${S.length} no tienen foto de respaldo.` : ''}${P.length ? `\n${P.length} gasto(s) por clasificar quedan fuera.` : ''}${N ? `\n${N} sin comprobante no se rinde(n).` : ''}\n\nRendido significa que ya se lo mandaste al contador. ¿Seguir?`)) return;
   const { error } = await sb.from('gasto').update({ estado: 'rendido', rendido_mes: GAS.mes }).in('id', L.map(g => g.id)); if (error) return aviso(errorDe(error), true);
   aviso(L.length + ' gastos rendidos'); vGastos();
 }
