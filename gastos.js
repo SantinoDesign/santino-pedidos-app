@@ -10,6 +10,8 @@ const GAS = { mes: null, filtro: 'todos', persona: 'todas', datos: [], nombres: 
 const GAS_CAT = ['Bencina camioneta', 'Taller', 'Insumos taller', 'Herramientas', 'Colación', 'Proyecto a medida', 'Cocina a medida', 'Viaje', 'Suscripción', 'Otro'];
 const GAS_MEDIO = ['Por confirmar', 'CMR titular', 'CMR adicional', 'Transferencia', 'Efectivo', 'Otro'];
 const GAS_TIPO = ['Boleta', 'Factura', 'Voucher', 'Otro', 'Sin comprobante'];   // «Sin comprobante»: se cuenta, pero no va a la rendición del contador (0148)
+// Glosas rápidas (Harold, 27-dic: lista editable con «colaciones», etc.): tocar una la escribe y se puede corregir; las cortas que se repiten se suman solas
+const GAS_GLOSA = ['Colaciones', 'Bencina de la camioneta', 'Insumos del taller', 'Herramientas', 'Herrajes', 'Peaje o estacionamiento', 'Flete'];
 const gasSinComp = g => g.tipo === 'Sin comprobante';
 const gasPorLeer = g => g.monto == null;   // foto sola: Claude lee después el monto y el IVA (scripts/leer_fotos_gastos.js)
 const GAS_PERT = [['Empresa', 'Taller o empresa'], ['Personal', 'Personal'], ['Por clasificar', 'No sé']];
@@ -29,6 +31,7 @@ const gasCss = () => {
   .gas-fila .c1{flex:1;min-width:0}.gas-fila .nm{font-weight:600;overflow-wrap:anywhere}.gas-fila .gl{font-size:13px;overflow-wrap:anywhere}.gas-fila .mt{font-weight:700;white-space:nowrap}.gas-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
   .gas-sec{margin:16px 0 6px;font-size:13px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.03em}.gas-aviso{background:var(--azul-suave);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:13px}
   #gf .campo{min-width:0}#gf input,#gf select,#gf textarea{min-width:0;max-width:100%;width:100%}#gf input[type=radio]{width:auto}
+  #gf-glosas{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:4px}#gf-glosas .btn{flex:none;min-height:38px;padding:0 12px;font-size:13px;white-space:nowrap}
   .gas-fotos{display:flex;gap:8px;flex-wrap:wrap}.gas-fotos .ft{position:relative;width:96px;height:120px;border:1px solid var(--linea);border-radius:8px;overflow:hidden;background:var(--fondo);display:flex;align-items:center;justify-content:center;font-size:12px;text-align:center}
   .gas-fotos img{width:100%;height:100%;object-fit:cover}.gas-fotos .x{position:absolute;top:2px;right:2px;min-height:26px;padding:0 7px}
   .gas-op{display:flex;gap:6px;flex-wrap:wrap}.gas-op label{flex:1 1 90px;display:flex;align-items:center;justify-content:center;border:1px solid #CCD4D8;border-radius:8px;min-height:44px;padding:4px 8px;text-align:center;cursor:pointer;background:#fff;font-size:13px}
@@ -124,7 +127,7 @@ async function gasForm(g, previo) {
       <label class="campo">Monto $<input name="monto" inputmode="numeric" required value="${d.monto === '' || d.monto == null ? '' : Math.abs(d.monto)}" autocomplete="off"></label>
       <label class="campo">Fecha<input type="date" name="fecha" required value="${esc(d.fecha)}"></label>
       <label class="campo" style="grid-column:1/-1">Proveedor (¿a quién se pagó?)<input name="proveedor" value="${esc(d.proveedor)}" autocomplete="off"></label>
-      <label class="campo" style="grid-column:1/-1">Glosa: ¿qué fue? <textarea name="glosa" required rows="2" placeholder="Ej.: bencina de la camioneta, tornillos para la cocina de Bucalemu">${esc(d.glosa)}</textarea></label>
+      <label class="campo" style="grid-column:1/-1">Glosa: ¿qué fue? <textarea name="glosa" required rows="2" placeholder="Ej.: bencina de la camioneta, tornillos para la cocina de Bucalemu">${esc(d.glosa)}</textarea><span class="gas-chips" id="gf-glosas"></span></label>
       <div class="campo" style="grid-column:1/-1">¿De quién es?<div class="gas-op">${GAS_PERT.map(([v, t]) => `<label><input type="radio" name="pertenece" value="${v}"${d.pertenece === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
       <label class="campo">Categoría<select name="categoria"><option value="">(sin categoría)</option>${GAS_CAT.map(c => `<option${d.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
       <label class="campo">Pagado con<select name="medio_pago">${GAS_MEDIO.map(c => `<option${d.medio_pago === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
@@ -149,6 +152,11 @@ async function gasForm(g, previo) {
     if (!viejas.length && !nuevas.length) cont.innerHTML = '<div class="gris" style="font-size:13px">Todavía sin foto. Sácala antes de guardar: así queda pegada a este gasto.</div>';
   };
   pintarFotos();
+  (async () => {
+    let usadas = []; try { const { data } = await sb.from('gasto').select('glosa').eq('registrado_por', yo.id).order('id', { ascending: false }).limit(200); const n = {}; for (const { glosa } of data || []) if (glosa && glosa.length <= 32) n[glosa] = (n[glosa] || 0) + 1; usadas = Object.keys(n).filter(k => n[k] > 1).sort((a, b) => n[b] - n[a]); } catch (e) { /* quedan las fijas */ }
+    const c = $('#gf-glosas', m); if (!c || bloqueado) return;
+    for (const t of [...new Set([...usadas.slice(0, 5), ...GAS_GLOSA])]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn chico'; b.textContent = t; b.onclick = e => { e.preventDefault(); $('#gf [name=glosa]', m).value = t; }; c.appendChild(b); }
+  })();
   const agregar = async files => { for (const f of files) { try { if (f.type === 'application/pdf') { nuevas.push({ blob: f, nombre: f.name, pdf: true }); } else { const r = await gasEscanear(f); if (r) nuevas.push(r); } } catch (e) { aviso('No se pudo leer la foto: ' + errorDe(e), true); } } pintarFotos(); };
   $('#gf-cam', m).onclick = () => $('#gf-in-cam', m).click(); $('#gf-gal', m).onclick = () => $('#gf-in-gal', m).click();
   $('#gf-in-cam', m).onchange = e => { agregar([...e.target.files]); e.target.value = ''; }; $('#gf-in-gal', m).onchange = e => { agregar([...e.target.files]); e.target.value = ''; };
