@@ -48,6 +48,7 @@ async function tarCargar() {
   if (tarAdmin()) { try { const m = await sb.from('perfil').select('id, nombre, area_taller').eq('rol', 'maestro').eq('activo', true).order('nombre'); TAR.maestros = m.data || []; } catch (e) { TAR.maestros = []; } }
   const compras = await tarCargarCompras();
   try { TAR.comprasOrden = await rpc('tareas_compras_orden', {}); } catch (e) { TAR.comprasOrden = null; }
+  if (tarAdmin()) { try { TAR.avisos = await rpc('avisos_estado', {}); } catch (e) { TAR.avisos = null; } }   // qué pasó con el aviso de cada objetivo (0152)
   TAR.pend = tarPendientes(tareas) + tarComprasPend(compras); tarPintarBadge();
   return { tareas, lineas, compras };
 }
@@ -85,7 +86,7 @@ async function vTareas() {
   app.innerHTML = barra('#/otros') + `<div class="sub"><a href="#/otros">Otros</a> › Objetivos
       <span class="espacio"></span><a class="btn chico borde" href="#/otros/semana">📅 Mi semana</a> ${tarAdmin() ? '<button class="btn chico primario" id="tar-nueva">+ Nuevo objetivo</button>' : ''}</div>
     <div class="contenido tar">
-      <h2 class="tar-h">Hoy · ${fecha(h, true)}</h2>
+      ${tarAvisosTxt()}<h2 class="tar-h">Hoy · ${fecha(h, true)}</h2>
       <div id="tar-hoy">${tarListaHoy(abiertas, comprasAbiertas).map(e => e.k === 'compras' ? tarComprasHtml(compras) : tarHtml(e.t, D)).join('')}</div>
       ${abiertas.length || comprasAbiertas || hechasHoy.length || compras.length ? '' : '<div class="seccion gris">No hay objetivos pendientes.</div>'}
       ${hechasHoy.map(t => tarHtml(t, D)).join('')}${compras.length && !comprasAbiertas ? tarComprasHtml(compras) : ''}
@@ -157,13 +158,22 @@ function tarReagendar(t) {
    las hojas horizontales sin cambiar nada en la impresora). */
 /* 3D en la tarea (Harold 13-dic-2026): [3d:<pedido_id>] en el detalle muestra el botón que abre el visor 3D del pedido (app/visor3d.html). */
 const tarDetalleHtml = det => det ? semNotaHtml(det, esc) : '';   // un solo dibujo del detalle para Objetivos y Mi semana (semana.js, 21-dic-2026)
+/* Solo Harold: si el aviso de ese objetivo le llegó al equipo de la persona (28-dic-2026) */
+function tarAvisado(t) {
+  const a = TAR.avisos && TAR.avisos.tareas && TAR.avisos.tareas[t.id]; if (!a || t.leida_responsable_en) return '';
+  return a.recibido_en ? ` · le llegó el aviso ${fechaHora(a.recibido_en)}` : ` · aviso enviado ${fechaHora(a.enviado_en)}, aún no llega a su equipo`;
+}
+function tarAvisosTxt() {
+  const ps = (TAR.avisos && TAR.avisos.personas) || []; if (!ps.length) return '';
+  return `<div class="gris" style="font-size:13px">🔔 Avisos: ${ps.map(p => `${esc(p.nombre)} ${p.equipos.length ? 'activados (' + p.equipos.map(esc).join(', ') + ')' : '<b>sin activar</b>'}`).join(' · ')}</div>`;
+}
 function tarHtml(t, D) {
   const h = hoyISO(), hecha = !!t.hecha_en, atrasada = !hecha && t.fecha < h;
   const quien = t.area_taller ? 'equipo ' + esc(TAR_NOMBRE_AREA(t.area_taller)) : t.responsable_nombre ? esc(t.responsable_nombre) : 'cualquiera';
-  const estado = hecha ? `<span class="chip ok">HECHO</span>` : atrasada ? `<span class="chip urgente">ATRASADO</span>` : '';
+  const estado = (t.urgente && !hecha ? '<span class="chip urgente">URGENTE</span> ' : '') + (hecha ? `<span class="chip ok">HECHO</span>` : atrasada ? `<span class="chip urgente">ATRASADO</span>` : '');
   const cuando = (t.fecha === h ? '' : ` · ${fecha(t.fecha, true)}`) + (t.hora ? ` · ${t.hora.slice(0, 5)}` : '');
   const nueva = tarSinLeer(t) ? '<span class="chip tar-nueva">NUEVO</span>' : '';
-  const lectura = tarAdmin() && t.responsable && t.responsable !== yo.id && !hecha ? (t.leida_responsable_en ? ` · leída ${fechaHora(t.leida_responsable_en)}` : ' · <b>sin leer</b>') : '';
+  const lectura = tarAdmin() && t.responsable && t.responsable !== yo.id && !hecha ? (t.leida_responsable_en ? ` · leída ${fechaHora(t.leida_responsable_en)}` : ' · <b>sin leer</b>') + tarAvisado(t) : '';
   const n = t.tipo === 'conteo_stock' ? D.lineas.filter(l => l.tarea_id === t.id).reduce((a, l) => a + l.cantidad, 0) : 0;
   return `<details class="seccion tar-tarea ${hecha ? 'hecha' : ''}" data-tarea="${t.id}" ${TAR.abiertas.has(t.id) ? 'open' : ''}>
     <summary>${hecha ? '' : tarAsa()}${nueva}<span class="tar-tit">${esc(t.titulo)}</span> ${estado}<span class="gris">${quien}${cuando}${n ? ` · ${n} contadas` : ''}${lectura}</span></summary>
@@ -232,6 +242,7 @@ async function tarMarcarLeida(t) {
    tome atención"): una franja azul fija bajo la barra en todas las pantallas y, una vez por sesión, una ventana con la lista.
    La primera vez (nunca ha leído una tarea) la ventana explica cómo funcionan las tareas. */
 async function tarAvisoSinLeer(h) {
+  if (typeof avisosPintar === 'function') avisosPintar({ sb, quien: yo.id, raiz: h === '#/otros/tareas' ? '.sub' : '.barra', enObjetivos: h === '#/otros/tareas', decir: aviso }).catch(() => {});   // avisos en la tablet (avisos.js, 28-dic-2026)
   const { data, error } = await sb.from('v_tarea_dia').select('id, titulo, fecha, hora, responsable, creada_por, hecha_en, leida_en').is('hecha_en', null).is('leida_en', null).order('fecha').order('hora', { nullsFirst: false });
   const viejo = $('.aviso-tareas'); if (viejo) viejo.remove();
   if (error) return;
@@ -463,13 +474,14 @@ function tarFormTarea(t) {
     <label class="campo">Hora (opcional) <input type="time" name="hora" value="${esc((x.hora || '').slice(0, 5))}"></label>
     <label class="campo">Quién <select name="responsable">${PERSONAS.map(([id, n]) => `<option value="${id}" ${String(x.responsable || '') === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label class="campo">Tipo <select name="tipo"><option value="texto" ${x.tipo === 'texto' ? 'selected' : ''}>Objetivo simple</option><option value="conteo_stock" ${x.tipo === 'conteo_stock' ? 'selected' : ''}>Conteo de stock de mesas</option></select></label>
+    <label class="campo ancho" style="display:flex;flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="urgente" style="width:auto" ${x.urgente ? 'checked' : ''}> Urgente: le avisa al tiro y le insiste una vez si no lo abre</label>
     <div class="acciones ancho"><button type="button" class="btn" id="tt-cerrar">Cancelar</button><button class="btn primario" type="submit">Guardar</button></div></form>`, 'ancha');
   const f = $('#f-tarea');
   f.tipo.onchange = () => { if (f.tipo.value === 'conteo_stock' && !f.titulo.value) f.titulo.value = 'Conteo de stock de mesas'; };
   $('#tt-cerrar').onclick = cerrarModal;
   f.onsubmit = async ev => {
     ev.preventDefault();
-    const fila = { titulo: f.titulo.value.trim(), detalle: f.detalle.value.trim() || null, fecha: f.fecha.value, hora: f.hora.value || null, responsable: f.responsable.value.startsWith('area:') ? null : (f.responsable.value || null), area_taller: f.responsable.value.startsWith('area:') ? f.responsable.value.slice(5) : null, tipo: f.tipo.value };
+    const fila = { titulo: f.titulo.value.trim(), detalle: f.detalle.value.trim() || null, fecha: f.fecha.value, hora: f.hora.value || null, responsable: f.responsable.value.startsWith('area:') ? null : (f.responsable.value || null), area_taller: f.responsable.value.startsWith('area:') ? f.responsable.value.slice(5) : null, tipo: f.tipo.value, urgente: f.urgente.checked };
     const r = t ? await sb.from('tarea_dia').update(fila).eq('id', t.id).select('id') : await sb.from('tarea_dia').insert(fila).select('id');
     if (r.error) return aviso(errorDe(r.error), true);
     // Casillas: las que siguen igual se mantienen (con su marca), las quitadas se borran y las nuevas se agregan

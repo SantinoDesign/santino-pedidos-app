@@ -495,6 +495,7 @@ async function render() {
     else if (h === '#/imprimir-listado' && !esOp) await vImprimirListado();
     else if (h === '#/otros') await vOtros();                       // Otros > módulos (vehiculos.js, 10-nov-2026), Harold y Alexis
     else if (h === '#/otros/vehiculos') await vVehiculos();
+    else if (h === '#/otros/documentos') await vDocumentos();        // Otros > Boletas y facturas (documentos.js, 28-dic-2026): solo Harold
     else if (h === '#/otros/gastos') await vGastos();                // Otros > Gastos (gastos.js, 27-dic-2026, T-376): Harold y Alexis
     else if (h === '#/otros/tareas') await vTareas();               // Otros > Objetivos (antes «Tareas del día», tareas.js, 16-nov-2026): conteo de stock y más
     else if (h === '#/otros/semana') await vSemana();               // Otros > Mi semana (semana.js, 20-dic-2026): Harold y Alexis
