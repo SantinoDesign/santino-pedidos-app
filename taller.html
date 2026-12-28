@@ -185,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612272319"></script>
+<script src="semana.js?v=202612281550"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -203,6 +203,16 @@ const num = (n) => String(n).replace('.', ',');
 const NOMBRE_AREA = { 'Armado muebles': 'Proyectos' };   // Harold 13-dic: el taller de armado se llama «Proyectos»
 const nombreArea = (a) => NOMBRE_AREA[a] || a;
 let yo = null, T = null, vista = 'inicio';
+/* Espejo (Harold, 28-dic-2026: «yo debería ver lo mismo que los mueblistas»): taller.html?como=mueblistas, desde Otros. Dibuja lo mismo que ven
+   Alex y Amador, pero de solo lectura: ningún botón que guarde o pida funciona. Solo admin; el rol real no cambia. */
+let espejo = false;
+const comoMaestro = () => espejo || (yo && yo.rol === 'maestro');
+document.addEventListener('click', (ev) => {
+  if (!espejo || !ev.target.closest) return;
+  const b = ev.target.closest('[data-sem-hecho],[data-pedir],[data-ir="pedir"],[data-ir="aviso"],[data-acc]');
+  if (!b || ['planos', '3d', '3dm', 'descargar'].includes(b.dataset.acc)) return;
+  ev.preventDefault(); ev.stopImmediatePropagation(); toast('Este tablero es solo para mirar: aquí no se guarda nada');
+}, true);
 
 function toast(t, ms = 3200) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { el.style.display = 'none'; }, ms); }
 const registrar = (accion, pedido = null, linea = null) => { if (yo && yo.rol === 'maestro') sb.rpc('maestro_registrar', { p_accion: accion, p_pedido: pedido, p_linea: linea }).then(() => {}, () => {}); };
@@ -235,13 +245,13 @@ const termino = (x) => [x.tono || x.color, x.nota_acabado, x.acabado && x.acabad
 
 // ---------- datos ----------
 async function cargar() {
-  const area = yo.rol === 'maestro' ? null : $('#area').value;
+  const area = espejo ? 'Armado muebles' : comoMaestro() ? null : $('#area').value;
   const { data, error } = await sb.rpc('taller_tablero', { p_area: area });
   if (error) { $('#vista').innerHTML = `<div class="msg">${esc(error.message)}</div>`; return; }
   T = data;
   try { const L = await Promise.race([OFF.lista(), new Promise((_, rej) => setTimeout(() => rej(new Error('offline lento')), 2500))]); T.off = L; T.offSet = new Set(L.map((p) => p.pedido_id)); T.offMap = Object.fromEntries(L.map((p) => [p.pedido_id, p])); } catch { T.offSet = T.offSet || new Set(); T.offMap = T.offMap || {}; }   // el almacenamiento del celular nunca debe frenar el arranque
   $('#tit').firstChild.textContent = nombreArea(T.area) + ' ';
-  const hola = T.nombre ? 'Hola ' + T.nombre.split(' ')[0] + ' · ' : (yo.rol === 'maestro' ? '' : 'Lo que ve el equipo · ');
+  const hola = espejo ? 'Tablero de Alex y Amador · ' : T.nombre ? 'Hola ' + T.nombre.split(' ')[0] + ' · ' : (comoMaestro() ? '' : 'Lo que ve el equipo · ');
   $('#sub').textContent = hola + fechaLarga(T.hoy);
   pintar();
 }
@@ -284,7 +294,7 @@ function vProy() {
   if (!g) return '<div class="msg">Este proyecto ya no está en cola.</div>';
   let h = `<h3 class="sec" style="margin-top:4px">${esc(g.numero)} · ${esc(g.cliente)}</h3>
     <div class="acc" style="margin:0 0 14px">${g.planos ? `<button type="button" data-acc="planos" data-i="${g.items[0].i}">Planos (${g.planos})</button>` : '<span class="gris">Sin planos cargados</span>'}
-    ${yo.rol === 'maestro' ? `<button type="button" data-acc="pedir" data-i="${g.items[0].i}">Pedir algo para este</button>` : ''}</div>
+    ${comoMaestro() ? `<button type="button" data-acc="pedir" data-i="${g.items[0].i}">Pedir algo para este</button>` : ''}</div>
     <div id="muebles3d">${g.m3d ? '<div class="gris">Cargando el 3D…</div>' : ''}</div>`;
   h += '<h3 class="sec">Lo que hay que hacer</h3>';
   g.items.forEach(({ x, i }) => { h += tarjeta(x, i, true, true); });
@@ -335,8 +345,8 @@ function pintar() {
   if (!T) return;
   const el = $('#vista');
   el.innerHTML = vista === 'proy' ? vProy() : vista === 'odt' ? vOdt() : vista === 'tareas' ? vTareas() : vista === 'semana' ? '<div id="sem"></div>' : vista === 'pedidos' ? vPedidos() : vista === 'entregados' ? vEntregados() : vista === 'actividad' ? vActividad() : vista === 'donde' ? vDonde() : vInicio();
-  window.SEM_PEDIR = yo.rol === 'maestro';   // el botón [pedir:…] de un objetivo solo sale a los mueblistas
-  if (vista === 'semana') semanaMontar($('#sem'), { sb, esc, rol: yo.rol, grande: true, soloEquipo: yo.rol !== 'maestro', alMarcar: () => cargar() });   // «Mi semana» (semana.js, 20-dic-2026)
+  window.SEM_PEDIR = comoMaestro();   // el botón [pedir:…] de un objetivo solo sale a los mueblistas
+  if (vista === 'semana') semanaMontar($('#sem'), { sb, esc, rol: comoMaestro() ? 'maestro' : yo.rol, grande: true, soloEquipo: yo.rol !== 'maestro', espejo, alMarcar: () => cargar() });   // «Mi semana» (semana.js, 20-dic-2026)
 }
 function vInicio() {
   const P = enCola(), hoy = T.hoy, atras = P.filter((g) => g.tope && g.tope < hoy).length;
@@ -345,15 +355,15 @@ function vInicio() {
   const mes = MESL[Number(T.mes) - 1];
   let h = '';
   (T.avisos || []).forEach((a) => { h += `<div class="aviso"><b>Mensaje de Harold</b>${esc(a.texto)}</div>`; });
-  if (yo.rol === 'maestro') h += `<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
+  if (comoMaestro()) h += `<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>`;
   else h += `<button class="pedir" type="button" data-ir="aviso">Escribir un mensaje al equipo</button>`;
   h += `<div class="tiles">
     <button type="button" class="tile" data-ir="semana" style="grid-column:1/-1;min-height:96px"><span class="t">📅 Mi semana</span><span class="s">${tp.length ? tp.length + ' por hacer' : 'Todo al día'} · día por día</span></button>
-    <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"${yo.rol === 'maestro' ? ' style="grid-column:1/-1;min-height:96px"' : ''}><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
-    ${yo.rol === 'maestro' ? '' : `<button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Objetivos</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>`}
-    ${yo.rol === 'maestro' ? '' : `<button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${yo.rol === 'maestro' ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>`}
-    ${yo.rol === 'maestro' ? '' : `<button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Vamos por más' : 'Este mes recién parte'}</span></button>`}
-    ${T.es_admin ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
+    <button type="button" class="tile${atras ? ' alerta' : ''}" data-ir="odt"${comoMaestro() ? ' style="grid-column:1/-1;min-height:96px"' : ''}><span class="n">${P.length}</span><span class="t">Proyectos en cola</span><span class="s">${atras ? atras + ' atrasado' + (atras === 1 ? '' : 's') : proximo && proximo.tope ? 'Próximo: ' + esc(proximo.cliente) + ' · tope ' + fechaCorta(proximo.tope) : P.length ? 'Toca para verlos' : 'Sin trabajo en cola'}</span></button>
+    ${comoMaestro() ? '' : `<button type="button" class="tile" data-ir="tareas"><span class="n">${tp.length}</span><span class="t">Objetivos</span><span class="s">${tp.length ? 'por hacer' : 'Todo al día'}</span></button>`}
+    ${comoMaestro() ? '' : `<button type="button" class="tile" data-ir="pedidos"><span class="n">${ab.length}</span><span class="t">${comoMaestro() ? 'Lo que pedí' : 'Lo que pidieron'}</span><span class="s">${ab.length ? 'esperando a Alexis' : 'Nada pendiente'}${res ? ' · ' + res + ' resuelto' + (res === 1 ? '' : 's') : ''}</span></button>`}
+    ${comoMaestro() ? '' : `<button type="button" class="tile" data-ir="entregados"><span class="n">${T.entregados.n}</span><span class="t">Entregados en ${mes}</span><span class="s">${T.entregados.n ? 'Vamos por más' : 'Este mes recién parte'}</span></button>`}
+    ${T.es_admin && !espejo ? `<button type="button" class="tile" data-ir="actividad" style="grid-column:1/-1;min-height:96px"><span class="t">Actividad del equipo</span><span class="s">${(T.actividad || []).length ? 'Último: ' + esc(T.actividad[0].quien) + ' ' + esc(T.actividad[0].accion) + ' · ' + diaHora(T.actividad[0].en) : 'Todavía sin movimientos'}${(T.equipo || []).length ? ' · Equipo: ' + T.equipo.map((e) => esc(e.nombre)).join(', ') : ' · Sin maestros asignados'}</span></button>` : ''}
   </div>`;
   enCola().slice(0, 4).forEach(descargaAuto);   // planos y 3D de lo que viene se bajan solos al celular (Harold, 20-dic-2026), sin avisos
   if (haciendo.length) h += '<h3 class="sec">En lo que están</h3>' + haciendo.map(tarjetaProy).join('');
@@ -384,7 +394,7 @@ function detalle(x, i, dentro = false) {
     <div class="acc">${empezar}
     ${dentro ? '' : x.planos ? `<button type="button" data-acc="planos" data-i="${i}">Planos (${x.planos})</button>` : '<span class="gris">Sin planos cargados</span>'}
     ${dentro ? '' : x.modelo3d ? `<button type="button" class="p" data-acc="3d" data-i="${i}">Ver 3D</button>` : ''}
-    ${!dentro && yo.rol === 'maestro' ? `<button type="button" data-acc="pedir" data-i="${i}">Pedir algo para este</button>` : ''}</div>`;
+    ${!dentro && comoMaestro() ? `<button type="button" data-acc="pedir" data-i="${i}">Pedir algo para este</button>` : ''}</div>`;
 }
 function vOdt() {
   const P = T.piezas || [], hoy = T.hoy;
@@ -403,18 +413,18 @@ function vTareas() {
   if (!L.length) return '<div class="msg">No tienes objetivos. Harold o Alexis te los dejan aquí.</div>';
   return L.map((t) => `<article class="card"><div class="sup"><span>${esc(t.para)}</span><span>${t.hecha_en ? '<span class="estado ok">Hecha</span>' : t.fecha <= T.hoy ? '<b>Para hoy</b>' : 'Para el ' + esc(fechaLarga(t.fecha))}</span></div>
       <h2>${esc(t.titulo)}</h2>${semNotaHtml(t.detalle, esc)}
-      ${t.hecha_en ? `<div class="empezado">✓ ${t.hecha_por ? esc(t.hecha_por) + ' · ' : ''}${esc(diaHora(t.hecha_en))}</div>` : yo.rol === 'maestro' ? `<div class="acc"><button type="button" class="ya" data-acc="tarea" data-id="${t.id}">Listo, la hice</button></div>` : ''}</article>`).join('');
+      ${t.hecha_en ? `<div class="empezado">✓ ${t.hecha_por ? esc(t.hecha_por) + ' · ' : ''}${esc(diaHora(t.hecha_en))}</div>` : comoMaestro() ? `<div class="acc"><button type="button" class="ya" data-acc="tarea" data-id="${t.id}">Listo, la hice</button></div>` : ''}</article>`).join('');
 }
 function vPedidos() {
   const L = T.solicitudes || [];
-  let h = yo.rol === 'maestro' ? '<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>' : '';
+  let h = comoMaestro() ? '<button class="pedir" type="button" data-ir="pedir">Pedir algo que falta</button>' : '';
   if (!L.length) return h + '<div class="msg">No hay nada pedido en las últimas 2 semanas.</div>';
   return h + L.map((s) => `<article class="card"><div class="sup"><span>${esc(s.quien)} · ${esc(diaHora(s.creada_en))}</span><span>${s.estado === 'Pedida' ? '<span class="estado">Le llegó a Alexis</span>' : s.estado === 'Resuelta' ? '<span class="estado ok">Resuelto</span>' : '<span class="estado gris">Anulado</span>'}</span></div>
       <h2>${esc(s.que)}${s.cantidad ? ' <span class="chip">' + esc(s.cantidad) + '</span>' : ''}</h2>
       <div class="dat">Para el <b>${esc(fechaLarga(s.para_cuando))}</b>${s.pedido ? ' · ' + esc(s.pedido) + ' ' + esc(s.cliente) : ''}</div>
       ${s.nota ? `<div class="gris">${esc(s.nota)}</div>` : ''}
       ${s.estado === 'Resuelta' ? `<div class="ind">${esc(s.resuelta_por || 'Alexis')}: ${esc(s.respuesta || 'resuelto')}</div>` : ''}
-      ${s.estado === 'Pedida' && yo.rol === 'maestro' ? `<div class="acc"><button type="button" data-acc="anular" data-id="${s.id}">Ya no lo necesito</button></div>` : ''}</article>`).join('');
+      ${s.estado === 'Pedida' && comoMaestro() ? `<div class="acc"><button type="button" data-acc="anular" data-id="${s.id}">Ya no lo necesito</button></div>` : ''}</article>`).join('');
 }
 function vEntregados() {
   const L = T.entregados.lista || [];
@@ -669,7 +679,9 @@ $('#area').onchange = () => { ir('inicio', false); cargar(); };
   if (!session) { location.replace('./'); return; }   // entra por la app de siempre; el maestro vuelve aquí solo
   const r = await sb.rpc('mi_perfil', {}); yo = r.data;
   if (!yo || yo.requiere_2fa) { location.replace('./'); return; }
-  if (yo.rol !== 'maestro') { document.body.classList.add('adm'); const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Armado muebles'; }
+  espejo = yo.rol === 'admin' && new URLSearchParams(location.search).get('como') === 'mueblistas';
+  if (espejo) { const s = $('#salir'); s.textContent = 'Volver a mi app'; s.onclick = () => { location.href = './#/otros'; }; }
+  if (!comoMaestro()) { document.body.classList.add('adm'); const a = $('#area'); a.classList.remove('oculto'); a.value = new URLSearchParams(location.search).get('area') || 'Armado muebles'; }
   await cargar();
   registrar('abrió el tablero');
   /* Ubicación desactivada (Harold, 20-dic-2026: «elimina el tema de la ubicación»): ya no se pide, no se manda ni se muestra. */

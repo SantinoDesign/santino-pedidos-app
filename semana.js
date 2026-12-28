@@ -249,7 +249,7 @@ async function semanaMontar(el, o) {
     <div class="sm-nav"><button type="button" data-sem="-7" aria-label="Semana anterior">‹</button>
       <div class="sm-rango">${semDiaMes(data.desde)} – ${semDiaMes(data.hasta)}<small>${esAct ? 'Esta semana' : data.desde > data.hoy ? 'Semana siguiente' : 'Semana pasada'}</small></div>
       ${esAct ? '' : '<button type="button" class="hoy" data-sem="hoy">Hoy</button>'}<button type="button" data-sem="7" aria-label="Semana siguiente">›</button></div>
-    ${data.rol === 'admin' ? `<div class="sm-filtro">${personas.map(p => `<button type="button" data-f="${p}" class="${SEMS.filtro === p ? 'on' : ''}">${p === 'todos' ? 'Todos' : p}</button>`).join('')}</div>` : ''}
+    ${data.rol === 'admin' && !o.espejo ? `<div class="sm-filtro">${personas.map(p => `<button type="button" data-f="${p}" class="${SEMS.filtro === p ? 'on' : ''}">${p === 'todos' ? 'Todos' : p}</button>`).join('')}</div>` : ''}
     ${total ? (data.dias || []).map(d => semDiaHtml(d, data, o)).join('') : '<div class="sm-msg">No hay nada agendado esta semana.</div>'}
   </div>`;
   el.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { SEMS.desde = b.dataset.sem === 'hoy' ? null : semSumar(data.desde, Number(b.dataset.sem)); semanaMontar(el, o); });
