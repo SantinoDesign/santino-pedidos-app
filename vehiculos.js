@@ -69,7 +69,7 @@ async function vOtros() {
   const tareas = typeof tarTarjeta === 'function' ? await tarTarjeta() : '';   // Objetivos (antes «Tareas del día», 16-nov-2026)
   const semana = typeof semTarjeta === 'function' ? await semTarjeta(sb, esc) : '';   // Mi semana primero (semana.js, 20-dic-2026)
   const gastos = typeof gasTarjeta === 'function' ? await gasTarjeta() : '';   // Gastos (gastos.js, 27-dic-2026, T-376)
-  $('.contenido').innerHTML = `<div class="otros-modulos">${semana}${tareas}${gastos}${yo.rol === 'admin' ? '<a class="modulo" href="taller.html?como=mueblistas"><div class="modulo-t">👷 Tablero de Alex y Amador</div><div class="gris">Lo mismo que ven ellos: su semana, direcciones, planos y 3D. Solo para mirar.</div></a>' : ''}
+  $('.contenido').innerHTML = `<div class="otros-modulos">${semana}${tareas}${gastos}${yo.rol === 'admin' ? '<a class="modulo" href="taller.html?como=mueblistas"><div class="modulo-t">👷 Tablero mueblistas</div><div class="gris">Lo mismo que ven ellos: su semana, direcciones, planos y 3D. Solo para mirar.</div></a>' : ''}
     <a class="modulo" href="#/otros/vehiculos"><div class="modulo-t">🚚 Vehículos</div><div class="gris">Papeles de cada vehículo, vencimientos, calendario y mantenciones</div>${resumen}</a>
   </div>`;
 }

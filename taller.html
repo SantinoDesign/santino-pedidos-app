@@ -185,7 +185,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612281550"></script>
+<script src="semana.js?v=202612281552"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -251,7 +251,7 @@ async function cargar() {
   T = data;
   try { const L = await Promise.race([OFF.lista(), new Promise((_, rej) => setTimeout(() => rej(new Error('offline lento')), 2500))]); T.off = L; T.offSet = new Set(L.map((p) => p.pedido_id)); T.offMap = Object.fromEntries(L.map((p) => [p.pedido_id, p])); } catch { T.offSet = T.offSet || new Set(); T.offMap = T.offMap || {}; }   // el almacenamiento del celular nunca debe frenar el arranque
   $('#tit').firstChild.textContent = nombreArea(T.area) + ' ';
-  const hola = espejo ? 'Tablero de Alex y Amador · ' : T.nombre ? 'Hola ' + T.nombre.split(' ')[0] + ' · ' : (comoMaestro() ? '' : 'Lo que ve el equipo · ');
+  const hola = espejo ? 'Tablero mueblistas · ' : T.nombre ? 'Hola ' + T.nombre.split(' ')[0] + ' · ' : (comoMaestro() ? '' : 'Lo que ve el equipo · ');
   $('#sub').textContent = hola + fechaLarga(T.hoy);
   pintar();
 }
