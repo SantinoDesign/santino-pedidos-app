@@ -97,18 +97,22 @@ body.adm header h1{flex:1 1 60%}
 #planos .barra button.p{background:var(--azul);border-color:var(--azul);color:#fff}
 #planos .hojas{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#e9e9e9;padding:8px}
 #planos .hojas img{display:block;width:100%;height:auto;margin:0 0 10px;background:#fff;box-shadow:0 1px 3px #0003}
+#planos .hojas img.imp{display:none}
 #v3d{position:fixed;inset:0;z-index:30;background:#fff}
 #v3d iframe{border:0;width:100%;height:100%;display:block}
 .oculto{display:none!important}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
 @media print{
-  @page{size:landscape;margin:6mm}
+  @page{size:portrait;margin:8mm}
   body{background:#fff}
   body>*:not(#planos){display:none!important}
   #planos{position:static;display:block}
   #planos .barra{display:none}
   #planos .hojas{overflow:visible;background:#fff;padding:0}
-  #planos .hojas img{box-shadow:none;margin:0;max-height:190mm;width:auto;max-width:100%;page-break-after:always;break-after:page;filter:grayscale(1) contrast(1.4)}
+  #planos .hojas img.pant{display:none}
+  #planos .hojas img.imp{display:block}
+  #planos .hojas img{box-shadow:none;margin:0 auto;max-height:258mm;width:auto;max-width:100%;page-break-after:always;break-after:page}
+  #planos .hojas img:last-child{page-break-after:auto;break-after:auto}
 }
 body.cab-oculta header{transform:translateY(-105%)}
 body.sub #sub{display:none}
@@ -185,7 +189,7 @@ window.OFF = (() => {
 </header>
 <main id="vista"><div class="msg">Cargando…</div></main>
 <div id="toast" role="status"></div>
-<script src="semana.js?v=202612300419"></script>
+<script src="semana.js?v=202612300639"></script>
 <script>
 {
 const sb = window.supabase.createClient(window.SANTINO_CONFIG.url, window.SANTINO_CONFIG.anon);
@@ -639,10 +643,18 @@ async function verPlanos(x) {
         const pag = await pdf.getPage(n), v0 = pag.getViewport({ scale: 1 }), vp = pag.getViewport({ scale: 2200 / Math.max(v0.width, v0.height) });
         const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
         await pag.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-        const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); c.width = c.height = 0;
+        const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+        /* Para IMPRIMIR, igual que la app de Alexis (30-dic-2026): la hoja horizontal va girada en papel vertical, que es lo que trae todo celular e
+           impresora, y el corte, que ya es vertical, ocupa la hoja entera (antes salía al 70 %); lo oscuro a negro y lo claro a blanco. */
+        let ci = c;
+        if (c.width > c.height) { ci = document.createElement('canvas'); ci.width = c.height; ci.height = c.width; const g = ci.getContext('2d'); g.translate(ci.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); }
+        const x2 = ci.getContext('2d'), im = x2.getImageData(0, 0, ci.width, ci.height), q = im.data;
+        for (let k = 0; k < q.length; k += 4) { const l = 0.299 * q[k] + 0.587 * q[k + 1] + 0.114 * q[k + 2]; q[k] = q[k + 1] = q[k + 2] = l < 150 ? 0 : l > 235 ? 255 : (l - 150) * 3; }
+        x2.putImageData(im, 0, 0);
+        const bi = await new Promise((r) => ci.toBlob(r, 'image/jpeg', 0.92)); ci.width = ci.height = 0; c.width = c.height = 0;
         if (mio !== turno) return;
-        const u = URL.createObjectURL(b); urls.push(u);
-        hojas.insertAdjacentHTML('beforeend', `<img src="${u}" alt="Hoja ${n}">`);
+        const u = URL.createObjectURL(b), ui = URL.createObjectURL(bi); urls.push(u, ui);
+        hojas.insertAdjacentHTML('beforeend', `<img class="pant" src="${u}" alt="Hoja ${n}"><img class="imp" src="${ui}" alt="">`);
       }
       listo = true;
     } catch (e) { if (mio === turno) hojas.innerHTML = `<div class="msg">No se pudo abrir: ${esc(e.message || e)}</div>`; }
